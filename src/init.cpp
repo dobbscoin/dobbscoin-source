@@ -588,7 +588,7 @@ void SetupServerArgs(NodeContext& node)
     argsman.AddArg("-stratumthreads=<n>", "(BOB) Number of pool-mining worker threads (default: 1, 0 = protocol only)", ArgsManager::ALLOW_ANY, OptionsCategory::BLOCK_CREATION);
     argsman.AddArg("-gen", "(BOB) Mine with the built-in CPU miner on startup, paying the first loaded wallet (default: 0)", ArgsManager::ALLOW_ANY, OptionsCategory::BLOCK_CREATION);
     argsman.AddArg("-genproclimit=<n>", "(BOB) Threads for -gen (-1 = one per core; default: 1)", ArgsManager::ALLOW_ANY, OptionsCategory::BLOCK_CREATION);
-    argsman.AddArg("-minerscrypt=<impl>", "(BOB) Scrypt implementation for the built-in miner and pool mining: auto, generic, sse2, avx or avx2 (default: auto, the fastest this CPU supports)", ArgsManager::ALLOW_ANY, OptionsCategory::BLOCK_CREATION);
+    argsman.AddArg("-minerscrypt=<impl>", "(BOB) Scrypt implementation for the built-in miner and pool mining: auto, generic, sse2, avx, avx2 or neon (default: auto, the fastest this CPU supports)", ArgsManager::ALLOW_ANY, OptionsCategory::BLOCK_CREATION);
     argsman.AddArg("-blockmintxfee=<amt>", strprintf("Set lowest fee rate (in %s/kB) for transactions to be included in block creation. (default: %s)", CURRENCY_UNIT, FormatMoney(DEFAULT_BLOCK_MIN_TX_FEE)), ArgsManager::ALLOW_ANY, OptionsCategory::BLOCK_CREATION);
     argsman.AddArg("-blockversion=<n>", "Override block version to test forking scenarios", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::BLOCK_CREATION);
 

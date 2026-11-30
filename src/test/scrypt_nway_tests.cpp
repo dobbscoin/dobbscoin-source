@@ -8,7 +8,7 @@
 // on real mainnet headers.
 //
 // Environment:
-//   DOBBSCOIN_MINERSCRYPT=generic|sse2|avx|avx2  test only that implementation
+//   DOBBSCOIN_MINERSCRYPT=generic|sse2|avx|avx2|neon  test only that implementation
 //                                                (it must be supported)
 //   SCRYPT_TEST_INPUTS=<n>     random inputs (default 3072)
 //   SCRYPT_BENCH_SECONDS=<s>   also run the benchmark case, <s> seconds per run
@@ -403,6 +403,11 @@ BOOST_AUTO_TEST_CASE(scrypt_nway_selection)
 #if defined(__x86_64__) && !defined(__ILP32__)
     BOOST_CHECK(ScryptImplSupported(ScryptImpl::SSE2));
     BOOST_CHECK(ScryptImplBest() != ScryptImpl::GENERIC);
+    BOOST_CHECK(!ScryptImplSupported(ScryptImpl::NEON));
+#elif defined(__aarch64__) && defined(__ARM_NEON)
+    BOOST_CHECK(ScryptImplSupported(ScryptImpl::NEON));
+    BOOST_CHECK(ScryptImplBest() == ScryptImpl::NEON);
+    BOOST_CHECK_EQUAL(ScryptImplDescription(ScryptImpl::NEON), "NEON (4-way)");
 #else
     BOOST_CHECK(ScryptImplBest() == ScryptImpl::GENERIC);
 #endif

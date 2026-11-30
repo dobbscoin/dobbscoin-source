@@ -14,7 +14,8 @@
 // submits anything.
 //
 // On x86_64 the scrypt core comes from pooler's cpuminer (crypto/scrypt-x64.S,
-// 2-clause BSD); everywhere else only the generic implementation exists.
+// 2-clause BSD). On AArch64 the NEON core is intrinsics written for this tree.
+// Everywhere else only the generic implementation exists.
 
 #include <stddef.h>
 #include <string>
@@ -24,12 +25,13 @@ enum class ScryptImpl : int {
     SSE2 = 1,    //!< 3-way, SSE2 (every x86_64 CPU)
     AVX = 2,     //!< 3-way, AVX encoding of the same code
     AVX2 = 3,    //!< 6-way, AVX2
+    NEON = 4,    //!< 4-way, AArch64 Advanced SIMD (Apple Silicon); written for this tree
 };
 
-static const int SCRYPT_IMPL_COUNT = 4;
+static const int SCRYPT_IMPL_COUNT = 5;
 static const int SCRYPT_NWAY_MAX_LANES = 6;
 
-/** Short name, as -minerscrypt takes it: "generic", "sse2", "avx", "avx2". */
+/** Short name, as -minerscrypt takes it: "generic", "sse2", "avx", "avx2", "neon". */
 const char* ScryptImplName(ScryptImpl impl);
 /** For the log: "AVX2 (6-way)". */
 std::string ScryptImplDescription(ScryptImpl impl);

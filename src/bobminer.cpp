@@ -63,7 +63,7 @@ void ScryptSelect(const std::string& requested)
     if (!requested.empty() && requested != "auto") {
         ScryptImpl r;
         if (!ScryptImplFromName(requested, r)) {
-            LogPrintf("Scrypt miner: unknown -minerscrypt=%s (expected auto, generic, sse2, avx or avx2), ignoring it\n", requested);
+            LogPrintf("Scrypt miner: unknown -minerscrypt=%s (expected auto, generic, sse2, avx, avx2 or neon), ignoring it\n", requested);
         } else if (!ScryptImplSupported(r)) {
             LogPrintf("Scrypt miner: -minerscrypt=%s is not supported by this CPU and OS, ignoring it\n", requested);
         } else {

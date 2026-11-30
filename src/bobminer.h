@@ -31,8 +31,8 @@ using CoinbaseScriptFn = std::function<bool(CScript& script, std::string& error)
 
 /**
  * Pick the scrypt implementation the miners (solo and stratum) hash with, and log
- * it: "auto" or "" for the fastest this CPU supports, else generic, sse2, avx or
- * avx2 (-minerscrypt). A name the CPU cannot run falls back to the fastest one.
+ * it: "auto" or "" for the fastest this CPU supports, else generic, sse2, avx,
+ * avx2 or neon (-minerscrypt). A name the CPU cannot run falls back to the fastest one.
  * Only mining is affected: block validation always uses the generic scrypt.
  */
 void ScryptSelect(const std::string& requested);
