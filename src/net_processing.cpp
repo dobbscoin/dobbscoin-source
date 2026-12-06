@@ -4079,14 +4079,26 @@ static int CountWitnessOutboundPeers(CConnman& connman)
     return n;
 }
 
+/** (BOB) Within WITNESS_PEER_LEAD_BLOCKS of SegWit activation, or past it (or forced). */
+static bool SegwitNear(const CChainParams& chainparams) EXCLUSIVE_LOCKS_REQUIRED(cs_main)
+{
+    if (gArgs.GetBoolArg("-forcewitnesspeers", false)) return true;
+    const int segwit_height = chainparams.GetConsensus().SegwitHeight;
+    return segwit_height != std::numeric_limits<int>::max() &&
+           ::ChainActive().Height() >= segwit_height - WITNESS_PEER_LEAD_BLOCKS;
+}
+
 void PeerManager::EvictExtraOutboundPeers(int64_t time_in_seconds)
 {
     // Check whether we have too many outbound peers
     int extra_peers = m_connman.GetExtraOutboundCount();
     if (extra_peers > 0) {
-        // (BOB) While we hold no more NODE_WITNESS outbound peers than we want, never
-        // evict one of them: the extra slot exists to swap a 0.14 peer for a witness peer.
-        const bool protect_witness = CountWitnessOutboundPeers(m_connman) <= WITNESS_OUTBOUND_TARGET;
+        // (BOB) Near or after SegWit, while we hold no more NODE_WITNESS outbound peers
+        // than we want, never evict one of them: the extra slot exists to swap a 0.14
+        // peer for a witness peer. Not tied to GetWantWitnessPeer(): that goes false as
+        // soon as the 2nd witness peer arrives, which must then be kept too.
+        const int witness_peers = CountWitnessOutboundPeers(m_connman);
+        const bool protect_witness = SegwitNear(m_chainparams) && witness_peers <= WITNESS_OUTBOUND_TARGET;
         // If we have more outbound peers than we target, disconnect one.
         // Pick the outbound peer that least recently announced
         // us a new block, with ties broken by choosing the more recent
@@ -4137,7 +4149,12 @@ void PeerManager::EvictExtraOutboundPeers(int64_t time_in_seconds)
                 // detected a stale tip. Don't try any more extra peers until
                 // we next detect a stale tip, to limit the load we put on the
                 // network from these extra connections.
-                m_connman.SetTryNewOutboundPeer(false);
+                // (BOB) Unless this eviction may just have swapped a 0.14 peer for a
+                // witness peer: then a stale-tip request flagged meanwhile has not been
+                // tried yet. The next stale check clears the flag if the tip is fine.
+                if (!(protect_witness && witness_peers > 0)) {
+                    m_connman.SetTryNewOutboundPeer(false);
+                }
             }
         }
     }
@@ -4152,11 +4169,7 @@ void PeerManager::CheckForStaleTipAndEvictPeers()
     // (BOB) Near or after SegWit activation, make sure some outbound peers can serve
     // blocks that carry witness data.
     {
-        const int segwit_height = m_chainparams.GetConsensus().SegwitHeight;
-        const bool segwit_near = gArgs.GetBoolArg("-forcewitnesspeers", false) ||
-            (segwit_height != std::numeric_limits<int>::max() &&
-             ::ChainActive().Height() >= segwit_height - WITNESS_PEER_LEAD_BLOCKS);
-        m_connman.SetWantWitnessPeer(segwit_near && !fImporting && !fReindex &&
+        m_connman.SetWantWitnessPeer(SegwitNear(m_chainparams) && !fImporting && !fReindex &&
             m_connman.GetNetworkActive() && m_connman.GetUseAddrmanOutgoing() &&
             CountWitnessOutboundPeers(m_connman) < WITNESS_OUTBOUND_TARGET);
     }

@@ -52,6 +52,8 @@ static const bool DEFAULT_WHITELISTFORCERELAY = false;
 static const int TIMEOUT_INTERVAL = 20 * 60;
 /** Run the feeler connection loop once every 2 minutes or 120 seconds. **/
 static const int FEELER_INTERVAL = 120;
+/** (BOB) Average seconds between tries for one extra NODE_WITNESS outbound peer while we want one */
+static const int WITNESS_TRY_INTERVAL = 30;
 /** The maximum number of addresses from our addrman to return in response to a getaddr message. */
 static constexpr size_t MAX_ADDR_TO_SEND = 1000;
 /** Maximum length of incoming protocol messages (no message over 4 MB is currently acceptable). */
@@ -335,8 +337,8 @@ public:
     bool GetTryNewOutboundPeer();
 
     // (BOB) Set by PeerManager when we have fewer outbound NODE_WITNESS peers than we
-    // want near/after SegWit activation: outbound selection then prefers NODE_WITNESS
-    // addresses and may open one extra full-relay connection to reach one.
+    // want near/after SegWit activation: outbound selection then opens one extra
+    // full-relay connection, to a NODE_WITNESS address, about every WITNESS_TRY_INTERVAL.
     void SetWantWitnessPeer(bool flag);
     bool GetWantWitnessPeer() const { return m_want_witness_peer; }
 

@@ -1780,6 +1780,8 @@ void CConnman::ThreadOpenConnections(const std::vector<std::string> connect)
 
     // Minimum time before next feeler connection (in microseconds).
     int64_t nNextFeeler = PoissonNextSend(nStart*1000*1000, FEELER_INTERVAL);
+    // (BOB) next try for the extra NODE_WITNESS full-relay slot (see below)
+    int64_t nNextWitnessTry = PoissonNextSend(nStart*1000*1000, WITNESS_TRY_INTERVAL);
     while (!interruptNet)
     {
         ProcessAddrFetch();
@@ -1867,14 +1869,17 @@ void CConnman::ThreadOpenConnections(const std::vector<std::string> connect)
             conn_type = ConnectionType::BLOCK_RELAY;
         } else if (GetTryNewOutboundPeer()) {
             // OUTBOUND_FULL_RELAY
-        } else if (want_witness && nOutboundFullRelay <= m_max_outbound_full_relay) {
-            // (BOB) OUTBOUND_FULL_RELAY, one over the target, to a NODE_WITNESS peer.
-            // PeerManager::EvictExtraOutboundPeers then drops a non-witness peer.
-            witness_only = true;
         } else if (nTime > nNextFeeler) {
             nNextFeeler = PoissonNextSend(nTime, FEELER_INTERVAL);
             conn_type = ConnectionType::FEELER;
             fFeeler = true;
+        } else if (want_witness && nOutboundFullRelay <= m_max_outbound_full_relay && nTime > nNextWitnessTry) {
+            // (BOB) OUTBOUND_FULL_RELAY, one over the target, to a NODE_WITNESS peer.
+            // PeerManager::EvictExtraOutboundPeers then drops a non-witness peer.
+            // Below feelers and on its own timer, so a node that can't find a witness
+            // peer keeps its feelers and doesn't search addrman twice a second.
+            nNextWitnessTry = PoissonNextSend(nTime, WITNESS_TRY_INTERVAL);
+            witness_only = true;
         } else {
             // skip to next iteration of while loop
             continue;
@@ -1956,11 +1961,11 @@ void CConnman::ThreadOpenConnections(const std::vector<std::string> connect)
                 continue;
             }
 
-            // (BOB) While we are short of NODE_WITNESS peers, a full-relay slot goes to a
-            // witness address: always for the extra slot, for a normal slot only during the
-            // first 50 tries (so a node that knows no witness addresses still fills up).
-            if (!fFeeler && conn_type == ConnectionType::OUTBOUND_FULL_RELAY && !(addr.nServices & NODE_WITNESS) &&
-                (witness_only || (want_witness && nTries < 50))) {
+            // (BOB) The extra slot opened while we are short of NODE_WITNESS peers goes to
+            // a witness address only. Normal slots get no preference: service bits in addrman
+            // come from unauthenticated addr gossip, so a preference there would let fake
+            // NODE_WITNESS addresses crowd out honest peers.
+            if (witness_only && !(addr.nServices & NODE_WITNESS)) {
                 continue;
             }
 

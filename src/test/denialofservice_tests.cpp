@@ -312,6 +312,67 @@ BOOST_AUTO_TEST_CASE(witness_peer_seeking_bob)
     connman->ClearNodes();
 }
 
+// (BOB) Outside the SegWit window witness peers get no eviction protection, and inside
+// it the protection stops exactly above WITNESS_OUTBOUND_TARGET (2) witness peers.
+BOOST_AUTO_TEST_CASE(witness_peer_protection_bounds_bob)
+{
+    const CChainParams& chainparams = Params();
+    auto connman = MakeUnique<CConnmanTest>(0x1337, 0x1337);
+    auto peerLogic = MakeUnique<PeerManager>(chainparams, *connman, nullptr, *m_node.scheduler, *m_node.chainman, *m_node.mempool);
+
+    constexpr int max_outbound_full_relay = MAX_OUTBOUND_FULL_RELAY_CONNECTIONS;
+    CConnman::Options options;
+    options.nMaxConnections = DEFAULT_MAX_PEER_CONNECTIONS;
+    options.m_max_outbound_full_relay = max_outbound_full_relay;
+    options.nMaxFeeler = MAX_FEELER_CONNECTIONS;
+    connman->Init(options);
+    std::vector<CNode*> vNodes;
+    const ServiceFlags WIT = ServiceFlags(NODE_NETWORK | NODE_WITNESS);
+    auto disconnect_all = [&]() { for (CNode* node : vNodes) node->fDisconnect = true; };
+
+    // 1. Not near SegWit: one witness peer, the newest, over the limit is evicted as usual.
+    gArgs.ForceSetArg("-forcewitnesspeers", "0");
+    for (int i = 0; i < max_outbound_full_relay; ++i) {
+        AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), NODE_NETWORK);
+    }
+    SetMockTime(GetTime() + 60);
+    CNode* w = AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), WIT);
+    peerLogic->CheckForStaleTipAndEvictPeers();
+    BOOST_CHECK(w->fDisconnect);
+    BOOST_CHECK(!connman->GetWantWitnessPeer());
+
+    // 2. Forced near: exactly 2 witness peers (the target) are still protected.
+    gArgs.ForceSetArg("-forcewitnesspeers", "1");
+    disconnect_all();
+    AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), WIT);
+    for (int i = 0; i < max_outbound_full_relay - 1; ++i) {
+        AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), NODE_NETWORK);
+    }
+    SetMockTime(GetTime() + 60);
+    w = AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), WIT);
+    peerLogic->CheckForStaleTipAndEvictPeers();
+    BOOST_CHECK(!w->fDisconnect);
+
+    // 3. 3 witness peers (one over the target): the newest witness peer is evicted.
+    disconnect_all();
+    for (int i = 0; i < 2; ++i) AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), WIT);
+    for (int i = 0; i < max_outbound_full_relay - 2; ++i) {
+        AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), NODE_NETWORK);
+    }
+    SetMockTime(GetTime() + 60);
+    w = AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), WIT);
+    peerLogic->CheckForStaleTipAndEvictPeers();
+    BOOST_CHECK(w->fDisconnect);
+
+    gArgs.ForceSetArg("-forcewitnesspeers", "0");
+    SetMockTime(0);
+    bool dummy;
+    for (const CNode* node : vNodes) {
+        peerLogic->FinalizeNode(*node, dummy);
+    }
+    connman->ClearNodes();
+}
+
 BOOST_AUTO_TEST_CASE(peer_discouragement)
 {
     const CChainParams& chainparams = Params();

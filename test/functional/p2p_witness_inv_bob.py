@@ -15,7 +15,7 @@ asks for the witness one.
 
 import time
 
-from test_framework.messages import CInv, MSG_TX, NODE_NETWORK, msg_getdata, msg_sendaddrv2, msg_verack
+from test_framework.messages import CInv, MSG_TX, NODE_BLOOM, NODE_NETWORK, msg_getdata, msg_mempool, msg_sendaddrv2, msg_verack
 from test_framework.p2p import P2PInterface
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.util import assert_equal
@@ -52,7 +52,7 @@ class WitnessInvBobTest(BitcoinTestFramework):
         self.num_nodes = 1
         self.setup_clean_chain = True
         self.extra_args = [["-segwitheight=%d" % ACTIVATION, "-csvheight=%d" % ACTIVATION,
-                            "-whitelist=noban@127.0.0.1"]]
+                            "-whitelist=noban@127.0.0.1", "-peerbloomfilters=1"]]
 
     def skip_test_if_missing_module(self):
         self.skip_if_no_wallet()
@@ -97,6 +97,19 @@ class WitnessInvBobTest(BitcoinTestFramework):
         old_peer.send_and_ping(msg_getdata([CInv(MSG_TX, int(wit_txid, 16))]))
         old_peer.wait_until(lambda: int(wit_txid, 16) in old_peer.notfound, timeout=30)
         self.log.info("a direct getdata for the witness tx from the old peer is answered NOTFOUND")
+
+        # BIP35: fresh peers that ask for the whole mempool. Both txs are already in it,
+        # so the trickle path tells new peers nothing; only the mempool reply does.
+        wit_peer2 = node.add_p2p_connection(InvCollector())
+        old_peer2 = node.add_p2p_connection(InvCollector(old_node=True), services=NODE_NETWORK | NODE_BLOOM)
+        wit_peer2.send_and_ping(msg_mempool())
+        old_peer2.send_and_ping(msg_mempool())
+        wit_peer2.wait_until(lambda: {int(wit_tx["hash"], 16), int(leg_txid, 16)} <= wit_peer2.seen, timeout=60)
+        old_peer2.wait_until(lambda: int(leg_txid, 16) in old_peer2.seen, timeout=60)
+        time.sleep(5)
+        assert int(wit_txid, 16) not in old_peer2.seen and int(wit_tx["hash"], 16) not in old_peer2.seen, \
+            "witness tx was listed to a non-witness peer in a BIP35 mempool reply"
+        self.log.info("BIP35 mempool reply to the non-witness peer lists the legacy spend only")
 
 
 if __name__ == '__main__':
