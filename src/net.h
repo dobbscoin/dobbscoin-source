@@ -334,6 +334,12 @@ public:
     void SetTryNewOutboundPeer(bool flag);
     bool GetTryNewOutboundPeer();
 
+    // (BOB) Set by PeerManager when we have fewer outbound NODE_WITNESS peers than we
+    // want near/after SegWit activation: outbound selection then prefers NODE_WITNESS
+    // addresses and may open one extra full-relay connection to reach one.
+    void SetWantWitnessPeer(bool flag);
+    bool GetWantWitnessPeer() const { return m_want_witness_peer; }
+
     // Return the number of outbound peers we have in excess of our target (eg,
     // if we previously called SetTryNewOutboundPeer(true), and have since set
     // to false, we may have extra peers that we wish to disconnect). This may
@@ -597,6 +603,9 @@ private:
      *  in excess of m_max_outbound_full_relay
      *  This takes the place of a feeler connection */
     std::atomic_bool m_try_another_outbound_peer;
+
+    // (BOB) see SetWantWitnessPeer()
+    std::atomic_bool m_want_witness_peer{false};
 
     std::atomic<int64_t> m_next_send_inv_to_incoming{0};
 

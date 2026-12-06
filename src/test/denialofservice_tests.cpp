@@ -218,6 +218,100 @@ BOOST_AUTO_TEST_CASE(stale_tip_peer_management)
     connman->ClearNodes();
 }
 
+// (BOB) An upgraded node whose outbound peers are all 0.14 (no NODE_WITNESS) asks for a
+// witness peer, keeps the extra witness peer when slots overflow (a 0.14 peer is evicted
+// instead), and stops asking once it holds WITNESS_OUTBOUND_TARGET (2) witness peers.
+static CNode* AddOutboundPeerWithServices(std::vector<CNode*>& vNodes, PeerManager& peerLogic, CConnmanTest* connman, ServiceFlags services)
+{
+    CAddress addr(ip(g_insecure_rand_ctx.randbits(32)), NODE_NONE);
+    vNodes.emplace_back(new CNode(id++, services, 0, INVALID_SOCKET, addr, 0, 0, CAddress(), "", ConnectionType::OUTBOUND_FULL_RELAY));
+    CNode& node = *vNodes.back();
+    node.SetCommonVersion(PROTOCOL_VERSION);
+    node.nServices = services; // the peer's own services, normally set from its version message
+    peerLogic.InitializeNode(&node);
+    node.fSuccessfullyConnected = true;
+    connman->AddNode(node);
+    return &node;
+}
+
+BOOST_AUTO_TEST_CASE(witness_peer_seeking_bob)
+{
+    const CChainParams& chainparams = Params();
+    auto connman = MakeUnique<CConnmanTest>(0x1337, 0x1337);
+    auto peerLogic = MakeUnique<PeerManager>(chainparams, *connman, nullptr, *m_node.scheduler, *m_node.chainman, *m_node.mempool);
+
+    constexpr int max_outbound_full_relay = MAX_OUTBOUND_FULL_RELAY_CONNECTIONS;
+    CConnman::Options options;
+    options.nMaxConnections = DEFAULT_MAX_PEER_CONNECTIONS;
+    options.m_max_outbound_full_relay = max_outbound_full_relay;
+    options.nMaxFeeler = MAX_FEELER_CONNECTIONS;
+    connman->Init(options);
+    std::vector<CNode*> vNodes;
+
+    // Far from the activation height nobody seeks witness peers.
+    for (int i = 0; i < max_outbound_full_relay; ++i) {
+        AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), NODE_NETWORK);
+    }
+    peerLogic->CheckForStaleTipAndEvictPeers();
+    BOOST_CHECK(!connman->GetWantWitnessPeer());
+
+    // Inside the window (forced here), eight 0.14 peers are not enough.
+    gArgs.ForceSetArg("-forcewitnesspeers", "1");
+    peerLogic->CheckForStaleTipAndEvictPeers();
+    BOOST_CHECK(connman->GetWantWitnessPeer());
+
+    // One extra full-relay peer, with NODE_WITNESS, overflows the slots. It is the
+    // newest and has announced no block, so plain eviction would pick it; it must be kept
+    // and a 0.14 peer dropped instead.
+    SetMockTime(GetTime() + 60);
+    CNode* w1 = AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), ServiceFlags(NODE_NETWORK | NODE_WITNESS));
+    peerLogic->CheckForStaleTipAndEvictPeers();
+    BOOST_CHECK(w1->fDisconnect == false);
+    int dropped = 0;
+    for (const CNode* node : vNodes) {
+        if (node->fDisconnect) {
+            BOOST_CHECK(!(node->nServices & NODE_WITNESS));
+            dropped++;
+        }
+    }
+    BOOST_CHECK_EQUAL(dropped, 1);
+    BOOST_CHECK(connman->GetWantWitnessPeer()); // still only one witness peer
+
+    // A second witness peer takes another 0.14 slot; then the node has what it wants.
+    SetMockTime(GetTime() + 60);
+    CNode* w2 = AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), ServiceFlags(NODE_NETWORK | NODE_WITNESS));
+    peerLogic->CheckForStaleTipAndEvictPeers();
+    BOOST_CHECK(w1->fDisconnect == false && w2->fDisconnect == false);
+    dropped = 0;
+    for (const CNode* node : vNodes) dropped += node->fDisconnect ? 1 : 0;
+    BOOST_CHECK_EQUAL(dropped, 2);
+    peerLogic->CheckForStaleTipAndEvictPeers(); // re-evaluates with two witness peers
+    BOOST_CHECK(!connman->GetWantWitnessPeer());
+
+    // With more witness peers than the target, witness peers lose their protection.
+    SetMockTime(GetTime() + 60);
+    AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), ServiceFlags(NODE_NETWORK | NODE_WITNESS));
+    CNode* w4 = AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), ServiceFlags(NODE_NETWORK | NODE_WITNESS));
+    for (CNode* node : vNodes) {
+        if (!node->fDisconnect && !(node->nServices & NODE_WITNESS)) node->fDisconnect = true; // only witness peers left
+    }
+    for (int i = 0; i < max_outbound_full_relay - 3; ++i) {
+        AddOutboundPeerWithServices(vNodes, *peerLogic, connman.get(), ServiceFlags(NODE_NETWORK | NODE_WITNESS));
+    }
+    SetMockTime(GetTime() + 60);
+    peerLogic->CheckForStaleTipAndEvictPeers();
+    BOOST_CHECK(vNodes.back()->fDisconnect == true); // newest witness peer evicted as usual
+    (void)w4;
+
+    gArgs.ForceSetArg("-forcewitnesspeers", "0");
+    SetMockTime(0);
+    bool dummy;
+    for (const CNode* node : vNodes) {
+        peerLogic->FinalizeNode(*node, dummy);
+    }
+    connman->ClearNodes();
+}
+
 BOOST_AUTO_TEST_CASE(peer_discouragement)
 {
     const CChainParams& chainparams = Params();

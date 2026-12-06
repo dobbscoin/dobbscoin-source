@@ -57,6 +57,12 @@ static constexpr int64_t CHAIN_SYNC_TIMEOUT = 20 * 60; // 20 minutes
 static constexpr int64_t STALE_CHECK_INTERVAL = 10 * 60; // 10 minutes
 /** How frequently to check for extra outbound peers and disconnect, in seconds */
 static constexpr int64_t EXTRA_PEER_CHECK_INTERVAL = 45;
+/** (BOB) Outbound NODE_WITNESS peers we want once SegWit is near or active. An upgraded
+ *  node whose peers are all 0.14 waits at the first block with witness spends until it
+ *  happens to meet a witness peer; this makes it go and find some. */
+static constexpr int WITNESS_OUTBOUND_TARGET = 2;
+/** (BOB) Start seeking witness peers this many blocks before SegWit activates (~2 days). */
+static constexpr int WITNESS_PEER_LEAD_BLOCKS = 2880;
 /** Minimum time an outbound-peer-eviction candidate must be connected for, in order to evict, in seconds */
 static constexpr int64_t MINIMUM_CONNECT_TIME = 30;
 /** SHA256("main address relay")[0:8] */
@@ -4060,11 +4066,27 @@ void PeerManager::ConsiderEviction(CNode& pto, int64_t time_in_seconds)
     }
 }
 
+/** (BOB) Outbound (full-relay, block-relay or manual) peers that completed the handshake
+ *  and offer NODE_WITNESS. Inbound peers do not count: they choose us, not we them. */
+static int CountWitnessOutboundPeers(CConnman& connman)
+{
+    int n = 0;
+    connman.ForEachNode([&](CNode* pnode) {
+        if (pnode->fDisconnect || !pnode->fSuccessfullyConnected) return;
+        if (!(pnode->IsOutboundOrBlockRelayConn() || pnode->IsManualConn())) return;
+        if (pnode->nServices & NODE_WITNESS) n++;
+    });
+    return n;
+}
+
 void PeerManager::EvictExtraOutboundPeers(int64_t time_in_seconds)
 {
     // Check whether we have too many outbound peers
     int extra_peers = m_connman.GetExtraOutboundCount();
     if (extra_peers > 0) {
+        // (BOB) While we hold no more NODE_WITNESS outbound peers than we want, never
+        // evict one of them: the extra slot exists to swap a 0.14 peer for a witness peer.
+        const bool protect_witness = CountWitnessOutboundPeers(m_connman) <= WITNESS_OUTBOUND_TARGET;
         // If we have more outbound peers than we target, disconnect one.
         // Pick the outbound peer that least recently announced
         // us a new block, with ties broken by choosing the more recent
@@ -4083,6 +4105,8 @@ void PeerManager::EvictExtraOutboundPeers(int64_t time_in_seconds)
             if (state->m_chain_sync.m_protect) return;
             // Don't evict our block-relay-only peers.
             if (pnode->m_tx_relay == nullptr) return;
+            // (BOB) see protect_witness above
+            if (protect_witness && (pnode->nServices & NODE_WITNESS)) return;
             if (state->m_last_block_announcement < oldest_block_announcement || (state->m_last_block_announcement == oldest_block_announcement && pnode->GetId() > worst_peer)) {
                 worst_peer = pnode->GetId();
                 oldest_block_announcement = state->m_last_block_announcement;
@@ -4124,6 +4148,18 @@ void PeerManager::CheckForStaleTipAndEvictPeers()
     LOCK(cs_main);
 
     int64_t time_in_seconds = GetTime();
+
+    // (BOB) Near or after SegWit activation, make sure some outbound peers can serve
+    // blocks that carry witness data.
+    {
+        const int segwit_height = m_chainparams.GetConsensus().SegwitHeight;
+        const bool segwit_near = gArgs.GetBoolArg("-forcewitnesspeers", false) ||
+            (segwit_height != std::numeric_limits<int>::max() &&
+             ::ChainActive().Height() >= segwit_height - WITNESS_PEER_LEAD_BLOCKS);
+        m_connman.SetWantWitnessPeer(segwit_near && !fImporting && !fReindex &&
+            m_connman.GetNetworkActive() && m_connman.GetUseAddrmanOutgoing() &&
+            CountWitnessOutboundPeers(m_connman) < WITNESS_OUTBOUND_TARGET);
+    }
 
     EvictExtraOutboundPeers(time_in_seconds);
 
@@ -4481,6 +4517,9 @@ bool PeerManager::SendMessages(CNode* pto)
                         if (txinfo.fee < filterrate.GetFee(txinfo.vsize)) {
                             continue;
                         }
+                        // (BOB) a witness tx is never served to a non-witness peer (see
+                        // ProcessGetData), so don't announce it to one either
+                        if (!state.fHaveWitness && txinfo.tx->HasWitness()) continue;
                         if (pto->m_tx_relay->pfilter) {
                             if (!pto->m_tx_relay->pfilter->IsRelevantAndUpdate(*txinfo.tx)) continue;
                         }
@@ -4540,6 +4579,9 @@ bool PeerManager::SendMessages(CNode* pto)
                         if (txinfo.fee < filterrate.GetFee(txinfo.vsize)) {
                             continue;
                         }
+                        // (BOB) a witness tx is never served to a non-witness peer (see
+                        // ProcessGetData), so don't announce it to one either
+                        if (!state.fHaveWitness && txinfo.tx->HasWitness()) continue;
                         if (pto->m_tx_relay->pfilter && !pto->m_tx_relay->pfilter->IsRelevantAndUpdate(*txinfo.tx)) continue;
                         // Send
                         State(pto->GetId())->m_recently_announced_invs.insert(hash);

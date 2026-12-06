@@ -1725,6 +1725,13 @@ void CConnman::SetTryNewOutboundPeer(bool flag)
     LogPrint(BCLog::NET, "net: setting try another outbound peer=%s\n", flag ? "true" : "false");
 }
 
+void CConnman::SetWantWitnessPeer(bool flag)
+{
+    if (m_want_witness_peer.exchange(flag) != flag) {
+        LogPrint(BCLog::NET, "net: want another NODE_WITNESS outbound peer=%s\n", flag ? "true" : "false");
+    }
+}
+
 // Return the number of peers we have over our outbound connection limit
 // Exclude peers that are marked for disconnect, or are going to be
 // disconnected soon (eg ADDR_FETCH and FEELER)
@@ -1837,6 +1844,9 @@ void CConnman::ThreadOpenConnections(const std::vector<std::string> connect)
         int64_t nTime = GetTimeMicros();
         bool anchor = false;
         bool fFeeler = false;
+        // (BOB) only NODE_WITNESS addresses will do for this connection
+        bool witness_only = false;
+        const bool want_witness = GetWantWitnessPeer();
 
         // Determine what type of connection to open. Opening
         // BLOCK_RELAY connections to addresses from anchors.dat gets the highest
@@ -1857,6 +1867,10 @@ void CConnman::ThreadOpenConnections(const std::vector<std::string> connect)
             conn_type = ConnectionType::BLOCK_RELAY;
         } else if (GetTryNewOutboundPeer()) {
             // OUTBOUND_FULL_RELAY
+        } else if (want_witness && nOutboundFullRelay <= m_max_outbound_full_relay) {
+            // (BOB) OUTBOUND_FULL_RELAY, one over the target, to a NODE_WITNESS peer.
+            // PeerManager::EvictExtraOutboundPeers then drops a non-witness peer.
+            witness_only = true;
         } else if (nTime > nNextFeeler) {
             nNextFeeler = PoissonNextSend(nTime, FEELER_INTERVAL);
             conn_type = ConnectionType::FEELER;
@@ -1939,6 +1953,14 @@ void CConnman::ThreadOpenConnections(const std::vector<std::string> connect)
             if (!fFeeler && !HasAllDesirableServiceFlags(addr.nServices)) {
                 continue;
             } else if (fFeeler && !MayHaveUsefulAddressDB(addr.nServices)) {
+                continue;
+            }
+
+            // (BOB) While we are short of NODE_WITNESS peers, a full-relay slot goes to a
+            // witness address: always for the extra slot, for a normal slot only during the
+            // first 50 tries (so a node that knows no witness addresses still fills up).
+            if (!fFeeler && conn_type == ConnectionType::OUTBOUND_FULL_RELAY && !(addr.nServices & NODE_WITNESS) &&
+                (witness_only || (want_witness && nTries < 50))) {
                 continue;
             }
 
