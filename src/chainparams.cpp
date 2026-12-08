@@ -176,6 +176,8 @@ public:
         vSeeds.emplace_back("eris.23skidoo.info"); // Eris
         vSeeds.emplace_back("connie.23skidoo.info"); // Connie Dobbs
         vSeeds.emplace_back("nheeghee.23skidoo.info"); // the Nhee Ghee
+        // Crawler seed on guru: serves reachable, synced, bloom-capable nodes, including community ones
+        vSeeds.emplace_back("dnsseed.dobbscoin.info");
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,0);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,5);
