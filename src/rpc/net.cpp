@@ -4,6 +4,7 @@
 
 #include <rpc/server.h>
 
+#include <alert.h>
 #include <banman.h>
 #include <clientversion.h>
 #include <core_io.h>
@@ -17,6 +18,7 @@
 #include <rpc/blockchain.h>
 #include <rpc/protocol.h>
 #include <rpc/util.h>
+#include <streams.h>
 #include <sync.h>
 #include <timedata.h>
 #include <util/strencodings.h>
@@ -893,6 +895,119 @@ static RPCHelpMan addpeeraddress()
     };
 }
 
+static UniValue AlertToJSON(const CAlert& alert)
+{
+    UniValue obj(UniValue::VOBJ);
+    obj.pushKV("hash", alert.GetHash().GetHex());
+    obj.pushKV("id", alert.nID);
+    obj.pushKV("version", alert.nVersion);
+    obj.pushKV("relayuntil", alert.nRelayUntil);
+    obj.pushKV("expiration", alert.nExpiration);
+    obj.pushKV("cancel", alert.nCancel);
+    UniValue setcancel(UniValue::VARR);
+    for (int n : alert.setCancel) setcancel.push_back(n);
+    obj.pushKV("setcancel", setcancel);
+    obj.pushKV("minver", alert.nMinVer);
+    obj.pushKV("maxver", alert.nMaxVer);
+    UniValue subver(UniValue::VARR);
+    for (const std::string& s : alert.setSubVer) subver.push_back(s);
+    obj.pushKV("subver", subver);
+    obj.pushKV("priority", alert.nPriority);
+    obj.pushKV("comment", alert.strComment);
+    obj.pushKV("statusbar", alert.strStatusBar);
+    obj.pushKV("ineffect", alert.IsInEffect());
+    obj.pushKV("appliestome", alert.AppliesToMe());
+    return obj;
+}
+
+static const std::vector<RPCResult> ALERT_FIELDS{
+    {RPCResult::Type::STR_HEX, "hash", "alert hash (double SHA256 of the signed payload)"},
+    {RPCResult::Type::NUM, "id", "alert id"},
+    {RPCResult::Type::NUM, "version", "alert format version"},
+    {RPCResult::Type::NUM_TIME, "relayuntil", "relayed to all peers until this time"},
+    {RPCResult::Type::NUM_TIME, "expiration", "shown until this time"},
+    {RPCResult::Type::NUM, "cancel", "cancels every alert with id <= this"},
+    {RPCResult::Type::ARR, "setcancel", "also cancels these ids", {{RPCResult::Type::NUM, "", "id"}}},
+    {RPCResult::Type::NUM, "minver", "lowest protocol version it applies to"},
+    {RPCResult::Type::NUM, "maxver", "highest protocol version it applies to"},
+    {RPCResult::Type::ARR, "subver", "user agents it applies to (empty: all)", {{RPCResult::Type::STR, "", "user agent"}}},
+    {RPCResult::Type::NUM, "priority", "priority; the highest applicable alert is the status-bar warning"},
+    {RPCResult::Type::STR, "comment", "comment (not shown to users)"},
+    {RPCResult::Type::STR, "statusbar", "text shown to users"},
+    {RPCResult::Type::BOOL, "ineffect", "not yet expired"},
+    {RPCResult::Type::BOOL, "appliestome", "applies to this node's version and user agent"},
+};
+
+static RPCHelpMan submitalert()
+{
+    std::vector<RPCResult> fields{
+        {RPCResult::Type::STR, "result", "\"accepted\" (new) or \"duplicate\" (already held)"},
+        {RPCResult::Type::NUM, "relayed", "number of peers it was sent to"},
+    };
+    for (const RPCResult& f : ALERT_FIELDS) fields.push_back(f);
+    return RPCHelpMan{"submitalert",
+                "\nSubmit an already-signed network alert, as made offline by contrib/alert/signalert.py.\n"
+                "The alert is checked against this chain's alert public key exactly as one received from\n"
+                "a peer would be, then stored, shown and relayed. It grants nothing: a node never signs alerts\n"
+                "and holds no alert private key.\n",
+                {
+                    {"hexstring", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The serialized signed alert (the \"alert\" P2P message payload), hex"},
+                },
+                RPCResult{RPCResult::Type::OBJ, "", "", fields},
+                RPCExamples{
+                    HelpExampleCli("submitalert", "\"<hex from signalert.py>\"")
+            + HelpExampleRpc("submitalert", "\"<hex from signalert.py>\"")
+                },
+        [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
+{
+    const std::string hex = request.params[0].get_str();
+    if (!IsHex(hex)) throw JSONRPCError(RPC_DESERIALIZATION_ERROR, "Alert must be hex");
+    if (hex.size() / 2 > MAX_ALERT_SIZE) throw JSONRPCError(RPC_VERIFY_REJECTED, "Alert rejected: too large");
+    CAlert alert;
+    try {
+        CDataStream ss(ParseHex(hex), SER_NETWORK, PROTOCOL_VERSION);
+        ss >> alert;
+        if (!ss.empty()) throw std::ios_base::failure("trailing data");
+    } catch (const std::exception&) {
+        throw JSONRPCError(RPC_DESERIALIZATION_ERROR, "Alert decode failed");
+    }
+    const AlertResult result = ProcessAlert(alert);
+    if (result != AlertResult::ACCEPTED && result != AlertResult::DUPLICATE) {
+        throw JSONRPCError(RPC_VERIFY_REJECTED, "Alert rejected: " + AlertResultString(result));
+    }
+    int relayed = 0;
+    NodeContext& node = EnsureNodeContext(request.context);
+    if (node.connman) relayed = RelayAlert(alert, *node.connman);
+
+    UniValue ret(UniValue::VOBJ);
+    ret.pushKV("result", AlertResultString(result));
+    ret.pushKV("relayed", relayed);
+    ret.pushKVs(AlertToJSON(alert));
+    return ret;
+},
+    };
+}
+
+static RPCHelpMan getalerts()
+{
+    return RPCHelpMan{"getalerts",
+                "\nList the network alerts this node holds (valid, not expired, not cancelled), highest priority first.\n",
+                {},
+                RPCResult{RPCResult::Type::ARR, "", "", {{RPCResult::Type::OBJ, "", "", ALERT_FIELDS}}},
+                RPCExamples{
+                    HelpExampleCli("getalerts", "")
+            + HelpExampleRpc("getalerts", "")
+                },
+        [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
+{
+    ExpireAlerts();
+    UniValue ret(UniValue::VARR);
+    for (const CAlert& alert : GetAlerts()) ret.push_back(AlertToJSON(alert));
+    return ret;
+},
+    };
+}
+
 void RegisterNetRPCCommands(CRPCTable &t)
 {
 // clang-format off
@@ -912,6 +1027,8 @@ static const CRPCCommand commands[] =
     { "network",            "clearbanned",            &clearbanned,            {} },
     { "network",            "setnetworkactive",       &setnetworkactive,       {"state"} },
     { "network",            "getnodeaddresses",       &getnodeaddresses,       {"count"} },
+    { "network",            "submitalert",            &submitalert,            {"hexstring"} },
+    { "network",            "getalerts",              &getalerts,              {} },
     { "hidden",             "addpeeraddress",         &addpeeraddress,         {"address", "port"} },
 };
 // clang-format on
