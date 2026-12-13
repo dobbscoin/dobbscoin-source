@@ -1603,6 +1603,26 @@ class msg_filterclear:
         return "msg_filterclear()"
 
 
+class msg_alert:
+    """(BOB) network alert: a signed CUnsignedAlert payload (src/alert.h). Kept as raw bytes."""
+    __slots__ = ("vchMsg", "vchSig")
+    msgtype = b"alert"
+
+    def __init__(self, vchMsg=b"", vchSig=b""):
+        self.vchMsg = vchMsg
+        self.vchSig = vchSig
+
+    def deserialize(self, f):
+        self.vchMsg = deser_string(f)
+        self.vchSig = deser_string(f)
+
+    def serialize(self):
+        return ser_string(self.vchMsg) + ser_string(self.vchSig)
+
+    def __repr__(self):
+        return "msg_alert(vchMsg=%s, vchSig=%s)" % (self.vchMsg.hex(), self.vchSig.hex())
+
+
 class msg_feefilter:
     __slots__ = ("feerate",)
     msgtype = b"feefilter"
