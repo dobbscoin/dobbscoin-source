@@ -10,6 +10,7 @@
 #include <init.h>
 
 #include <addrman.h>
+#include <alert.h>
 #include <amount.h>
 #include <banman.h>
 #include <bobminer.h>
@@ -1009,6 +1010,9 @@ bool AppInitParameterInteraction(const ArgsManager& args)
     // specified in default section of config file, but not overridden
     // on the command line or in this network's section of the config file.
     std::string network = args.GetChainName();
+    if (args.IsArgSet("-alertpubkey") && network != CBaseChainParams::REGTEST) {
+        return InitError(Untranslated("-alertpubkey is only allowed on regtest"));
+    }
     if (network == CBaseChainParams::SIGNET) {
         // Dogecoin: Signet requires a challenge, but we can't halt when constructing the chainparams as they're constructed even if not used.
         if (!args.IsArgSet("-signetchallenge")) {
@@ -1406,6 +1410,12 @@ bool AppInitMain(const util::Ref& context, NodeContext& node, interfaces::BlockA
     // Gather some entropy once per minute.
     node.scheduler->scheduleEvery([]{
         RandAddPeriodic();
+    }, std::chrono::minutes{1});
+
+    // (BOB) Network alerts: show them in GetWarnings() and drop them as they expire.
+    RegisterAlertWarnings();
+    node.scheduler->scheduleEvery([]{
+        ExpireAlerts();
     }, std::chrono::minutes{1});
 
     GetMainSignals().RegisterBackgroundSignalScheduler(*node.scheduler);

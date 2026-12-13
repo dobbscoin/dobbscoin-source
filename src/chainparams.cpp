@@ -8,6 +8,7 @@
 #include <chainparamsseeds.h>
 #include <consensus/merkle.h>
 #include <hash.h> // for signet block challenge hash
+#include <pubkey.h>
 #include <tinyformat.h>
 #include <util/system.h>
 #include <util/strencodings.h>
@@ -140,6 +141,8 @@ public:
         pchMessageStart[1] = 0xfb;
         pchMessageStart[2] = 0x17;
         pchMessageStart[3] = 0x83;
+        // (BOB) mainnet alert key, as on the 0.14 line since 0.13.1 (rotated 2026-06-02).
+        vAlertPubKey = ParseHex("0462c75c92104a819d251049c47bfe03f78320af2acf7598f315ef152ec9001ff7f4cc48bc6b53c746e02d83d376614066063b819aa3d3dfaa6050ef39ca761af8");
         nDefaultPort = 19985;
         nPruneAfterHeight = 100000;
         // (BOB) measured 2026-11 at height ~1.95M: blocks 1.3 GB, chainstate 78 MB. These only feed
@@ -289,6 +292,9 @@ public:
         pchMessageStart[1] = 0xda;
         pchMessageStart[2] = 0x0b;
         pchMessageStart[3] = 0xbf;
+        // (BOB) testnet alert key, as on the 0.14 line. Its private key has always
+        // been published in the 0.14 source, so testnet alerts are not trusted.
+        vAlertPubKey = ParseHex("048abf4042cd25ae93ba2a1a9e9e71a41640515c396a94fc4ab902e692683282f28e6697dcdb6fce14acad407213131a941e3f720a203e0fffc5b1c79fe02a2e84");
         nDefaultPort = 39985;
         nPruneAfterHeight = 1000;
         m_assumed_blockchain_size = 1;
@@ -487,6 +493,17 @@ public:
         pchMessageStart[1] = 0xbf;
         pchMessageStart[2] = 0xb5;
         pchMessageStart[3] = 0xda;
+        // (BOB) regtest alert key. Test-only: its private key is in
+        // test/functional/feature_alert_bob.py and src/test/alert_tests.cpp.
+        // -alertpubkey replaces it (regtest only), e.g. to talk to 0.14 regtest.
+        vAlertPubKey = ParseHex("04c9509d0904f07a5df3e229a8b16d27888a8728064bc3070eeb6ca84d3afec76fcc30bfea76a61c3d0e93bf64b2cf7d41f6fa1cdc1c689a3d313b4021cc2b5958");
+        if (args.IsArgSet("-alertpubkey")) {
+            const std::string hex = args.GetArg("-alertpubkey", "");
+            vAlertPubKey = ParseHex(hex);
+            if (!IsHex(hex) || !CPubKey(vAlertPubKey).IsValid()) { // fully checked once ECC is up
+                throw std::runtime_error(strprintf("Invalid -alertpubkey '%s'", hex));
+            }
+        }
         nDefaultPort = 18444;
         nPruneAfterHeight = 1000;
         m_assumed_blockchain_size = 0;

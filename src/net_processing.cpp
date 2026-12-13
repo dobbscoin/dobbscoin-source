@@ -6,6 +6,7 @@
 #include <net_processing.h>
 
 #include <addrman.h>
+#include <alert.h>
 #include <banman.h>
 #include <blockencodings.h>
 #include <blockfilter.h>
@@ -2525,12 +2526,10 @@ void PeerManager::ProcessMessage(CNode& pfrom, const std::string& msg_type, CDat
         pfrom.nTimeOffset = nTimeOffset;
         AddTimeData(pfrom.addr, nTimeOffset);
 
-        // If the peer is old enough to have the old alert system, send it the final alert.
-        // Dogecoin: Do not send a Bitcoin alert to Dogecoin clients.
-        /* if (greatest_common_version <= 70012) {
-            CDataStream finalAlert(ParseHex("60010000000000000000000000ffffff7f00000000ffffff7ffeffff7f01ffffff7f00000000ffffff7f00ffffff7f002f555247454e543a20416c657274206b657920636f6d70726f6d697365642c2075706772616465207265717569726564004630440220653febd6410f470f6bae11cad19c48413becb1ac2c17f908fd0fd53bdc3abd5202206d0e9c96fe88d4a0f01ed9dedae2b6f9e00da94cad0fecaae66ecf689bf71b50"), SER_NETWORK, PROTOCOL_VERSION);
-            m_connman.PushMessage(&pfrom, CNetMsgMaker(greatest_common_version).Make("alert", finalAlert));
-        } */
+        // (BOB) Bitcoin Core's hardcoded "final alert" (Bitcoin's key, nID INT_MAX)
+        // is never sent: (BOB) has a live alert system on its own key, and
+        // that message would not verify on any (BOB) node anyway. Alerts reach
+        // peers only through RelayAlertTo() (see alert.cpp), after VERACK.
 
         // Feeler connections exist only to verify if address is online.
         if (pfrom.IsFeelerConn()) {
@@ -2582,6 +2581,8 @@ void PeerManager::ProcessMessage(CNode& pfrom, const std::string& msg_type, CDat
             m_connman.PushMessage(&pfrom, msgMaker.Make(NetMsgType::SENDCMPCT, fAnnounceUsingCMPCTBLOCK, nCMPCTBLOCKVersion));
         }
         pfrom.fSuccessfullyConnected = true;
+        // (BOB) Hand the new peer every alert we hold, as the 0.14 line does.
+        RelayAlertsTo(pfrom, m_connman);
         return;
     }
 
@@ -3872,6 +3873,48 @@ void PeerManager::ProcessMessage(CNode& pfrom, const std::string& msg_type, CDat
 
     if (msg_type == NetMsgType::GETCFCHECKPT) {
         ProcessGetCFCheckPt(pfrom, vRecv, m_chainparams, m_connman);
+        return;
+    }
+
+    if (msg_type == NetMsgType::ALERT) {
+        // (BOB) network alert, 0.14 wire format.
+        if (vRecv.size() > MAX_ALERT_SIZE) {
+            Misbehaving(pfrom.GetId(), 10, strprintf("oversized alert (%u bytes)", vRecv.size()));
+            return;
+        }
+        CAlert alert;
+        vRecv >> alert;
+        const uint256 alertHash = alert.GetHash();
+        {
+            LOCK(pfrom.m_alerts_known_mutex);
+            if (pfrom.m_alerts_known.count(alertHash)) return;
+        }
+        const AlertResult result = ProcessAlert(alert);
+        switch (result) {
+        case AlertResult::ACCEPTED:
+        case AlertResult::DUPLICATE:
+            // The peer has it; pass it on to everyone else who does not.
+            MarkAlertKnown(pfrom, alertHash);
+            if (result == AlertResult::ACCEPTED) RelayAlert(alert, m_connman);
+            break;
+        case AlertResult::TOO_LARGE:
+        case AlertResult::BAD_SIGNATURE:
+        case AlertResult::MALFORMED:
+        case AlertResult::BAD_FINAL:
+            // Small penalty, as on the 0.14 line: repeat offenders get
+            // discouraged, but one bad alert is not a ban (the peer may be on
+            // a different network or relaying something it could not check).
+            Misbehaving(pfrom.GetId(), 10, strprintf("invalid alert %s: %s", alertHash.ToString(), AlertResultString(result)));
+            break;
+        case AlertResult::NO_KEY:
+        case AlertResult::NOT_IN_EFFECT:
+        case AlertResult::CANCELLED:
+        case AlertResult::FULL:
+            // Validly signed but not for us now; remember so it is not checked again.
+            MarkAlertKnown(pfrom, alertHash);
+            LogPrint(BCLog::NET, "alert %s from peer=%d not accepted: %s\n", alertHash.ToString(), pfrom.GetId(), AlertResultString(result));
+            break;
+        }
         return;
     }
 

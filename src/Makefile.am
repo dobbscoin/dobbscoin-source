@@ -105,6 +105,7 @@ endif
 # bitcoin core #
 BITCOIN_CORE_H = \
   addrdb.h \
+  alert.h \
   addrman.h \
   attributes.h \
   auxpow.h \
@@ -291,6 +292,7 @@ libbitcoin_server_a_CPPFLAGS = $(AM_CPPFLAGS) $(BITCOIN_INCLUDES) $(MINIUPNPC_CP
 libbitcoin_server_a_CXXFLAGS = $(AM_CXXFLAGS) $(PIE_FLAGS)
 libbitcoin_server_a_SOURCES = \
   addrdb.cpp \
+  alert.cpp \
   addrman.cpp \
   bobminer.cpp \
   mapport.cpp \

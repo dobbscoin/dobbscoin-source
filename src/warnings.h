@@ -22,4 +22,12 @@ void SetfLargeWorkInvalidChainFound(bool flag);
  */
 bilingual_str GetWarnings(bool verbose);
 
+#include <functional>
+#include <utility>
+#include <vector>
+
+/** (BOB) Source of network-alert warnings: (priority, text) of each alert that applies to us. */
+using AlertWarningsFn = std::function<std::vector<std::pair<int, std::string>>()>;
+void SetAlertWarningsProvider(AlertWarningsFn fn);
+
 #endif //  BITCOIN_WARNINGS_H

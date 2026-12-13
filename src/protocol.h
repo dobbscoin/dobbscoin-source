@@ -260,6 +260,11 @@ extern const char* CFCHECKPT;
  * @since protocol version 70016 as described by BIP 339.
  */
 extern const char* WTXIDRELAY;
+/**
+ * (BOB) The alert message carries a network alert signed by the chain's alert
+ * key (see alert.h). Wire format of the (BOB) 0.14 line, unchanged.
+ */
+extern const char* ALERT;
 }; // namespace NetMsgType
 
 /* Get a vector of all valid message types (see above) */
