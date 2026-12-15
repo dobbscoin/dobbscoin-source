@@ -149,6 +149,7 @@ private:
     QAction* optionsAction = nullptr;
     QAction* changeDataDirAction = nullptr;
     QAction* toggleHideAction = nullptr;
+    QAction* notifyIncomingAction = nullptr;
     QAction* encryptWalletAction = nullptr;
     QAction* backupWalletAction = nullptr;
     QAction* changePassphraseAction = nullptr;

@@ -325,6 +325,15 @@ void BitcoinGUI::createActions()
     optionsAction->setStatusTip(tr("Modify configuration options for %1").arg(PACKAGE_NAME));
     optionsAction->setMenuRole(QAction::PreferencesRole);
     optionsAction->setEnabled(false);
+    // (BOB) Pool and solo mining bring a steady stream of small payouts, and each one popped a
+    // desktop notice (with the desktop's notification sound). Let the user turn those off.
+    notifyIncomingAction = new QAction(tr("&Notify me of incoming coins"), this);
+    notifyIncomingAction->setStatusTip(tr("Pop up a desktop notice for each incoming payment and mined block"));
+    notifyIncomingAction->setMenuRole(QAction::NoRole);
+    notifyIncomingAction->setCheckable(true);
+    notifyIncomingAction->setChecked(QSettings().value("bNotifyIncoming", true).toBool());
+    connect(notifyIncomingAction, &QAction::toggled, [](bool on) { QSettings().setValue("bNotifyIncoming", on); });
+
     // (BOB) The first-run folder chooser only appears when the default folder is missing, so a
     // user who wants the chain on another drive later had to know -choosedatadir. Give it a menu item.
     changeDataDirAction = new QAction(tr("Change &data folder..."), this);
@@ -510,6 +519,7 @@ void BitcoinGUI::createMenuBar()
         settings->addSeparator();
     }
     settings->addAction(optionsAction);
+    settings->addAction(notifyIncomingAction);
     settings->addAction(changeDataDirAction);
 
     QMenu* window_menu = appMenuBar->addMenu(tr("&Window"));
@@ -1262,6 +1272,8 @@ void BitcoinGUI::showEvent(QShowEvent *event)
 void BitcoinGUI::incomingTransaction(const QString& date, int unit, const CAmount& amount, const QString& type, const QString& address, const QString& label, const QString& walletName, int minedBlockHeight)
 {
     // On new transaction, make an info balloon
+    // (BOB) unless the user switched incoming/mined notices off (Settings menu); sends still show
+    if (amount >= 0 && notifyIncomingAction && !notifyIncomingAction->isChecked()) return;
     QString msg;
     if (minedBlockHeight >= 0) {
         // (BOB) the moment a solo miner is looking: say what the block is and what happens to it
