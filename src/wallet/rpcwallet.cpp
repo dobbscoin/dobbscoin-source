@@ -4537,6 +4537,7 @@ RPCHelpMan abortrescan();
 RPCHelpMan dumpprivkey();
 RPCHelpMan importprivkey();
 RPCHelpMan removeprivkey();
+RPCHelpMan removewatchonly();
 RPCHelpMan importaddress();
 RPCHelpMan importpubkey();
 RPCHelpMan dumpwallet();
@@ -4579,6 +4580,7 @@ static const CRPCCommand commands[] =
     { "wallet",             "importmulti",                      &importmulti,                   {"requests","options"} },
     { "wallet",             "importprivkey",                    &importprivkey,                 {"privkey","label","rescan"} },
     { "wallet",             "removeprivkey",                    &removeprivkey,                 {"address","keepwatchonly","force"} },
+    { "wallet",             "removewatchonly",                  &removewatchonly,               {"address"} },
     { "wallet",             "importprunedfunds",                &importprunedfunds,             {"rawtransaction","txoutproof"} },
     { "wallet",             "importpubkey",                     &importpubkey,                  {"pubkey","label","rescan"} },
     { "wallet",             "importwallet",                     &importwallet,                  {"filename"} },

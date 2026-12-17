@@ -714,6 +714,61 @@ RPCHelpMan removeprivkey()
     };
 }
 
+RPCHelpMan removewatchonly()
+{
+    return RPCHelpMan{"removewatchonly",
+                "\nRemoves a watch-only address or script from the wallet, in memory and on disk.\n"
+                "The wallet stops tracking its balance and transactions; this undoes importaddress.\n"
+                "If the wallet also holds the private key for the address this refuses: use removeprivkey instead.\n"
+                "The address's label (address-book entry) is deleted as well.\n"
+                "Legacy (non-descriptor) wallets only.\n",
+                {
+                    {"address", RPCArg::Type::STR, RPCArg::Optional::NO, "The watch-only address, or a hex-encoded script, to remove"},
+                },
+                RPCResult{RPCResult::Type::NONE, "", ""},
+                RPCExamples{
+                    HelpExampleCli("removewatchonly", "\"1DobbsAddress...\"")
+            + HelpExampleRpc("removewatchonly", "\"1DobbsAddress...\"")
+                },
+        [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
+{
+    std::shared_ptr<CWallet> const wallet = GetWalletForJSONRPCRequest(request);
+    if (!wallet) return NullUniValue;
+    LegacyScriptPubKeyMan& spk_man = EnsureLegacyScriptPubKeyMan(*wallet);
+
+    LOCK(wallet->cs_wallet);
+
+    CScript script;
+    CTxDestination dest = DecodeDestination(request.params[0].get_str());
+    const bool have_dest = IsValidDestination(dest);
+    if (have_dest) {
+        script = GetScriptForDestination(dest);
+    } else if (IsHex(request.params[0].get_str())) {
+        std::vector<unsigned char> data(ParseHex(request.params[0].get_str()));
+        script = CScript(data.begin(), data.end());
+    } else {
+        throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY, "Invalid Dobbscoin address or script");
+    }
+
+    if (wallet->IsMine(script) & ISMINE_SPENDABLE) {
+        throw JSONRPCError(RPC_WALLET_ERROR, "The wallet holds the private key for this address; use removeprivkey, not removewatchonly");
+    }
+    if (!spk_man.HaveWatchOnly(script)) {
+        throw JSONRPCError(RPC_WALLET_ERROR, "Address or script is not watch-only in this wallet");
+    }
+    if (!spk_man.RemoveWatchOnly(script)) {
+        throw JSONRPCError(RPC_WALLET_ERROR, "Failed to remove the watch-only address from the wallet");
+    }
+    // Now that it is no longer ours, drop its address-book entry (DelAddressBook refuses an IsMine address).
+    if (have_dest && wallet->FindAddressBookEntry(dest)) {
+        wallet->DelAddressBook(dest);
+    }
+    wallet->MarkDirty();
+    return NullUniValue;
+},
+    };
+}
+
 RPCHelpMan dumpprivkey()
 {
     return RPCHelpMan{"dumpprivkey",
