@@ -14,6 +14,7 @@
 #include <QLocale>
 #include <QMap>
 #include <QMouseEvent>
+#include <QStringList>
 
 #include <algorithm>
 
@@ -28,7 +29,19 @@ SharePostDeck::SharePostDeck(const QByteArray& json)
         post.text = obj["text"].toString();
         post.link = obj["link"].toString();
         post.until_height = obj["until_height"].toInt();
-        if (post.id > 0 && !post.text.isEmpty() && post.link.startsWith("https://")) m_posts.append(post);
+        bool good_link = post.link.startsWith("https://");
+        const QJsonArray links = obj["links"].toArray();
+        if (!links.isEmpty()) {
+            good_link = true;
+            QStringList lines;
+            for (const QJsonValue& entry : links) {
+                const QString url = entry.toObject()["url"].toString();
+                if (!url.startsWith("https://")) good_link = false;
+                lines << entry.toObject()["name"].toString() + ": " + url;
+            }
+            post.link = lines.join("\n");
+        }
+        if (post.id > 0 && !post.text.isEmpty() && good_link) m_posts.append(post);
     }
 }
 
@@ -103,7 +116,8 @@ QString SharePostDeck::line(const SharePost& post, int height)
 
 QString SharePostDeck::clipboardText(const SharePost& post, int height)
 {
-    return line(post, height) + " " + post.link;
+    // Named links go on lines of their own
+    return line(post, height) + (post.link.startsWith("https://") ? " " : "\n") + post.link;
 }
 
 ElidedClickLabel::ElidedClickLabel(QWidget* parent) : QLabel(parent)

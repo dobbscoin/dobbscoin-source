@@ -14,7 +14,7 @@ struct SharePost {
     int id{0};
     QString tag;
     QString text; //!< may hold {height} (current block) and {togo} (blocks left until until_height)
-    QString link;
+    QString link; //!< one link, or "name: link" lines when the post has several
     int until_height{0}; //!< 0 = never expires, else the post is dropped at this height
 };
 

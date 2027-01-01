@@ -93,13 +93,19 @@
  {
   "id": 95,
   "tag": "community",
-  "text": "We have a Discord. It's exactly what you'd expect from a cult.",
-  "link": "https://subgenius.finance/discord"
+  "text": "We have two Discords. They're exactly what you'd expect from a cult.",
+  "links": [
+   {"name": "Official Discord of the Church of the SubGenius", "url": "https://dobbscoin.info/discord"},
+   {"name": "SubGenius.Finance", "url": "https://subgenius.finance/discord"}
+  ]
  },
  {
   "id": 96,
   "tag": "community",
   "text": "Come meet the people who mine cult money for fun.",
-  "link": "https://subgenius.finance/discord"
+  "links": [
+   {"name": "Official Discord of the Church of the SubGenius", "url": "https://dobbscoin.info/discord"},
+   {"name": "SubGenius.Finance", "url": "https://subgenius.finance/discord"}
+  ]
  }
 ]

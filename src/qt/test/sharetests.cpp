@@ -70,4 +70,11 @@ void ShareTests::numbers()
     SharePostDeck deck(R"([{"id":7,"tag":"chain","text":"Block {height}.","link":"https://x.test"}])");
     QVERIFY(deck.deal(1));
     QCOMPARE(deck.clipboardText(1975845), QString("Block 1,975,845. https://x.test"));
+
+    // Several links: each named, on its own line; one bad link drops the post
+    SharePostDeck two(R"([{"id":8,"tag":"community","text":"Two.","links":[{"name":"A","url":"https://a.test"},{"name":"B","url":"https://b.test"}]},
+                          {"id":9,"tag":"community","text":"Bad.","links":[{"name":"A","url":"https://a.test"},{"name":"B","url":"file:///etc/passwd"}]}])");
+    QCOMPARE(two.size(), 1);
+    QVERIFY(two.deal(1));
+    QCOMPARE(two.clipboardText(1), QString("Two.\nA: https://a.test\nB: https://b.test"));
 }

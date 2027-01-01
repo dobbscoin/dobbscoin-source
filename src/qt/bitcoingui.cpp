@@ -720,8 +720,8 @@ void BitcoinGUI::showSharePopup(bool copied)
 {
     if (!m_share_deck->valid()) return;
     const QString html = SharePopupHtml(copied ? tr("Copied. Go share it.") : tr("Click to copy this post:"), m_share_deck->clipboardText(m_share_height));
-    // Three lines, above the line at the bottom of the window. Qt adds about 16 px itself.
-    const int height = QFontMetrics(QToolTip::font()).lineSpacing() * 3;
+    // Above the line at the bottom of the window. Qt adds about 16 px itself.
+    const int height = QFontMetrics(QToolTip::font()).lineSpacing() * html.count("</div>");
     const QPoint pos(QCursor::pos().x(), m_share_line->mapToGlobal(QPoint(0, 0)).y() - height - 30);
     QToolTip::showText(pos, html, m_share_line, m_share_line->rect());
 }
