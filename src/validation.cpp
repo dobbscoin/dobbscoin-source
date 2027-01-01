@@ -2474,7 +2474,11 @@ static void UpdateTip(CTxMemPool& mempool, const CBlockIndex* pindexNew, const C
     if (!::ChainstateActive().IsInitialBlockDownload())
     {
         const CBlockIndex* pindex = pindexNew;
-        for (int bit = 0; bit < VERSIONBITS_NUM_BITS; bit++) {
+        // WarningBitsConditionChecker never counts a block below MinBIP9WarningHeight, so below it
+        // no bit can lock in and there is nothing to warn about. Skip the scan: with a cold cache it
+        // walks the whole chain once per bit under cs_main, stalling RPC at the first block after startup.
+        const bool check_unknown_bits = pindex->nHeight >= chainParams.GetConsensus().MinBIP9WarningHeight;
+        for (int bit = 0; check_unknown_bits && bit < VERSIONBITS_NUM_BITS; bit++) {
             WarningBitsConditionChecker checker(bit);
             ThresholdState state = checker.GetStateFor(pindex, chainParams.GetConsensus(), warningcache[bit]);
             if (state == ThresholdState::ACTIVE || state == ThresholdState::LOCKED_IN) {
