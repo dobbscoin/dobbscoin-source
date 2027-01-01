@@ -30,8 +30,14 @@ const std::string CLIENT_NAME("EndTimes");
     #define BUILD_DESC BUILD_GIT_TAG
     #define BUILD_SUFFIX ""
 #else
+    // (BOB) say so when this is a release candidate; configure sets 0 for a final release
+    #if CLIENT_VERSION_RC > 0
+        #define BUILD_RC "rc" STRINGIZE(CLIENT_VERSION_RC)
+    #else
+        #define BUILD_RC ""
+    #endif
     #define BUILD_DESC "v" STRINGIZE(CLIENT_VERSION_MAJOR) "." STRINGIZE(CLIENT_VERSION_MINOR) \
-                       "." STRINGIZE(CLIENT_VERSION_REVISION) "." STRINGIZE(CLIENT_VERSION_BUILD)
+                       "." STRINGIZE(CLIENT_VERSION_REVISION) "." STRINGIZE(CLIENT_VERSION_BUILD) BUILD_RC
     #ifdef BUILD_GIT_COMMIT
         #define BUILD_SUFFIX "-" BUILD_GIT_COMMIT
     #elif defined(GIT_COMMIT_ID)

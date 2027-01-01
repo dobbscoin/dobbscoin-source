@@ -1,4 +1,4 @@
-> **EndTimes 0.21.2 (this branch):** (BOB) now runs on a Bitcoin Core 0.21.2 base
+> **EndTimes 0.21.3 (this branch):** (BOB) now runs on a Bitcoin Core 0.21.2 base
 > (via Dogecoin Core 1.21, for scrypt and AuxPoW). Build with the 0.21 autotools
 > flow (`./autogen.sh && ./configure && make`, see `doc/build-unix.md`); the
 > 0.14 build notes below describe the previous tree. Consensus is unchanged:
