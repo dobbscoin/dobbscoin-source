@@ -1,123 +1,105 @@
 [
  {
-  "id": 1,
+  "id": 80,
   "tag": "dogma",
-  "text": "Eternal Salvation or Triple Your Money Back. Only one of those settles on-chain.",
+  "text": "The Church of the SubGenius has its own cryptocurrency. Of course it does.",
   "link": "https://dobbscoin.info"
  },
  {
-  "id": 2,
+  "id": 81,
   "tag": "dogma",
-  "text": "Slack can't be bought. (BOB) can.",
+  "text": "Eternal Salvation or Triple Your Money Back. This is the money.",
   "link": "https://dobbscoin.info"
  },
  {
-  "id": 6,
+  "id": 82,
   "tag": "dogma",
-  "text": "Pull the wool over your own eyes. Run your own node.",
-  "link": "https://dobbscoin.info/dobbscoin/"
- },
- {
-  "id": 28,
-  "tag": "dogma",
-  "text": "The Pinks call it a joke coin. They're half right.",
+  "text": "It's a joke religion with a real coin. Or the other way around.",
   "link": "https://dobbscoin.info"
  },
  {
-  "id": 29,
+  "id": 83,
   "tag": "dogma",
-  "text": "Some coins have roadmaps. This one has scripture.",
+  "text": "No premine, no founder's cut, no roadmap. Just a man with a pipe.",
   "link": "https://dobbscoin.info"
  },
  {
-  "id": 18,
-  "tag": "dogma",
-  "text": "The Stark Fist of Removal does not have your private keys.",
-  "link": "https://dobbscoin.info/dobbscoin/"
- },
- {
-  "id": 42,
+  "id": 84,
   "tag": "mining",
-  "text": "Block {height} just landed. \"BOB\" didn't mine it. You could have.",
+  "text": "Your computer sits around all day doing nothing. It could be making (BOB).",
   "link": "https://pool.dobbscoin.info"
  },
  {
-  "id": 43,
+  "id": 85,
   "tag": "mining",
-  "text": "Your computer is idle. Your computer could be ordained.",
+  "text": "Quit your job. Let your computer work for \"BOB\".",
   "link": "https://pool.dobbscoin.info"
  },
  {
-  "id": 51,
+  "id": 86,
   "tag": "mining",
-  "text": "The pool pays in (BOB). The Conspiracy pays in \"exposure\".",
+  "text": "I mine a cult's cryptocurrency on my computer. You can too.",
   "link": "https://pool.dobbscoin.info"
  },
  {
-  "id": 47,
+  "id": 87,
   "tag": "mining",
-  "text": "{togo} blocks until 2,000,000. Get your shovel.",
-  "link": "https://explorer.dobbscoin.info",
+  "text": "Only {togo} blocks until block 2,000,000. Come mine one.",
+  "link": "https://pool.dobbscoin.info",
   "until_height": 2000000
  },
  {
-  "id": 55,
+  "id": 88,
   "tag": "faucet",
-  "text": "Free (BOB) at the faucet. Nothing is free. Except this.",
+  "text": "A cult is giving away free cryptocurrency. Go get some.",
   "link": "https://faucet.dobbscoin.info"
  },
  {
-  "id": 58,
+  "id": 89,
   "tag": "faucet",
-  "text": "Can't mine? Drink.",
+  "text": "Never owned any crypto? Have some of ours. It's free.",
   "link": "https://faucet.dobbscoin.info"
  },
  {
-  "id": 60,
+  "id": 90,
   "tag": "wallet",
-  "text": "Not your keys, not your Slack.",
+  "text": "No middleman. Just you and \"BOB\".",
   "link": "https://dobbscoin.info/dobbscoin/"
  },
  {
-  "id": 62,
+  "id": 91,
   "tag": "wallet",
-  "text": "A wallet called EndTimes. We are not joking, and that is the joke.",
+  "text": "We made a wallet for the end of the world. It's called EndTimes.",
   "link": "https://dobbscoin.info/dobbscoin/"
  },
  {
-  "id": 63,
+  "id": 92,
   "tag": "wallet",
-  "text": "(BOB) on your phone. \"BOB\" in your pocket.",
+  "text": "The cult money has a phone app now.",
   "link": "https://dobbscoin.info/android/"
  },
  {
-  "id": 67,
+  "id": 93,
   "tag": "chain",
-  "text": "Thirteen years is a long time for a joke to keep producing blocks.",
+  "text": "Somebody made a joke cryptocurrency in 2013. It's still going.",
   "link": "https://explorer.dobbscoin.info"
  },
  {
-  "id": 71,
+  "id": 94,
   "tag": "chain",
-  "text": "Don't trust \"BOB\". Verify (BOB).",
+  "text": "Block {height}, and still nobody knows who's in charge.",
   "link": "https://explorer.dobbscoin.info"
  },
  {
-  "id": 69,
-  "tag": "chain",
-  "text": "Block {height}. Still here. Still slacking.",
-  "link": "https://explorer.dobbscoin.info"
- },
- {
-  "id": 77,
+  "id": 95,
   "tag": "community",
-  "text": "Ask a SubGenius anything. Expect an answer you didn't want.",
+  "text": "We have a Discord. It's exactly what you'd expect from a cult.",
   "link": "https://subgenius.finance/discord"
  },
  {
-  "id": 79,
+  "id": 96,
   "tag": "community",
-  "text": "Miners, heretics and mutants welcome. Normals tolerated.",
+  "text": "Come meet the people who mine cult money for fun.",
   "link": "https://subgenius.finance/discord"
  }
 ]

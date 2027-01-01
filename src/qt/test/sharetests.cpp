@@ -11,7 +11,7 @@
 void ShareTests::builtInDeck()
 {
     const SharePostDeck deck = SharePostDeck::BuiltIn();
-    QCOMPARE(deck.size(), 20);
+    QCOMPARE(deck.size(), 17);
     const QSet<QString> kinds{"dogma", "mining", "faucet", "wallet", "chain", "community"}; // each has a SHARE submenu
     QSet<int> ids;
     for (const SharePost& post : deck.posts()) {
