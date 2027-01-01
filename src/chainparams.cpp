@@ -121,8 +121,8 @@ public:
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].min_activation_height = 0; // No activation delay
 
-        consensus.nMinimumChainWork = uint256S("0x000000000000000000000000000000000000000000000000007b86587882c49d"); // (BOB) chainwork at block 1945000
-        consensus.defaultAssumeValid = uint256S("0xdf6e82216a8c63534d16f0a28c849f7e95907661a84a316d174a0d6b8f0fe884"); // (BOB) block 1945000 (-assumevalid=0 restores full verification)
+        consensus.nMinimumChainWork = uint256S("0x000000000000000000000000000000000000000000000000007bbb0c21f35281"); // (BOB) chainwork at block 1970000
+        consensus.defaultAssumeValid = uint256S("0x1d269f6691c6d6402291a3e0f170f482bcda0a3460522b59ce0fbaa6c72a6508"); // (BOB) block 1970000 (-assumevalid=0 restores full verification)
         consensus.nAssumeValidMinTime = 60 * 60 * 24 * 7 * 2;
 
         consensus.fSimplifiedRewards = false;
@@ -199,7 +199,7 @@ public:
 
         checkpointData = {
             {
-                // (BOB) 0.14.1's checkpoints, unchanged (each checked against the live chain 2026-11-17).
+                // (BOB) 0.14.1's checkpoints (each checked against the live chain 2026-11-17), plus 1970000.
                 {      0, uint256S("0x6d2d7d525900712451b9697d0b5b2304ebae6efb349540da445bf575c0159969")},
                 {   2016, uint256S("0x94a9ab39b9e1e7dafdda1a5823c11556750157aa16e93ae2a59de426e185de58")},
                 {   4032, uint256S("0xa29010ca0ec82b0d2d937f5d82d2e30918467b1f4b3bb51026d13782b7aac73a")},
@@ -214,16 +214,17 @@ public:
                 {  68900, uint256S("0xe0bef613116487194c2c823110d9b4d630ccd33d186b9dc12db03c03ae21c958")},
                 { 318371, uint256S("0xabfd65da327b3b1eef32bceed1219b415e1f6d075c242dbc05d8b9d34196afb9")},
                 {1848000, uint256S("0xf4e2e967ae88e49a915ed9c3c21faa2bca15c0bb6258ac16c769ccb3962f3615")},
+                {1970000, uint256S("0x1d269f6691c6d6402291a3e0f170f482bcda0a3460522b59ce0fbaa6c72a6508")},
             }
         };
 
         chainTxData = ChainTxData{
-            // (BOB) data from RPC: getchaintxstats 4096 6d2de99b5142eec1146d0bbe1c90a45c6d0f4762f4b1254dd99cfb59519d812a
-            // (block 1950461, on the rebased shadow node; it was Dogecoin data, which made the
+            // (BOB) data from RPC: getchaintxstats 4096 1d269f6691c6d6402291a3e0f170f482bcda0a3460522b59ce0fbaa6c72a6508
+            // (block 1970000, on the rebased shadow node; it was Dogecoin data, which made the
             // GUI show about 1% progress at a 7-week-old tip)
-            /* nTime    */ 1794949414,
-            /* nTxCount */ 2183167,
-            /* dTxRate  */ 0.009953928225024248,
+            /* nTime    */ 1797444847,
+            /* nTxCount */ 2206668,
+            /* dTxRate  */ 0.008042668196740552,
         };
     }
 };
