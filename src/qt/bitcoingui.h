@@ -222,7 +222,15 @@ private:
     /** Deal a new post (or only refresh the numbers in the current one) and show it */
     void updateShareLine(bool deal_next);
     /** Copy text to the clipboard and say so */
-    void copyShared(const QString& text, const QString& said);
+    void copyShared(const QString& text);
+    /** What SHARE copies right now, with the popup headings for before and after the click */
+    struct ShareOffer { QString text, before, after, hint; };
+    ShareOffer shareOffer() const;
+    /** Popup by the SHARE button or the line of dogma with the exact text that is (or was just) copied */
+    void showSharePopup(QWidget* anchor, bool copied);
+    QWidget* m_share_button{nullptr};
+    /** The post on show has been copied; the next one is dealt once the mouse moves away */
+    bool m_share_spent{false};
 
     /** Open the OptionsDialog on the specified tab index */
     void openOptionsDialogWithTab(OptionsDialog::Tab tab);
