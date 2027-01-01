@@ -736,15 +736,15 @@ void BitcoinGUI::showSharePopup(QWidget* anchor, bool copied)
     }
     if (offer.text.isEmpty()) return;
     // Link on its own line, and no wrapping inside a normal-length line, so links stay whole.
-    QStringList lines{"<b>" + (copied ? offer.after : offer.before).toHtmlEscaped() + "</b>"};
+    QStringList lines{"<div><b>" + (copied ? offer.after : offer.before).toHtmlEscaped() + "</b></div>"};
     QString body = offer.text;
     if (!body.startsWith("dobbscoin:")) body.replace(" https://", "\nhttps://");
     for (const QString& part : body.split("\n")) {
         const QString safe = part.toHtmlEscaped();
-        lines << (part.size() <= 120 ? "<span style=\"white-space:nowrap\">" + safe + "</span>" : safe);
+        lines << (part.size() <= 120 ? "<div style=\"white-space:pre\">" : "<div>") + safe + "</div>";
     }
-    if (!copied && !offer.hint.isEmpty()) lines << "<i>" + offer.hint.toHtmlEscaped() + "</i>";
-    const QString html = lines.join("<br>");
+    if (!copied && !offer.hint.isEmpty()) lines << "<div><i>" + offer.hint.toHtmlEscaped() + "</i></div>";
+    const QString html = lines.join("");
     // Below the button, but above the line at the bottom of the window. Qt adds about 16 px itself.
     QPoint pos = anchor->mapToGlobal(QPoint(0, anchor->height() - 12));
     if (anchor == m_share_line) {
