@@ -91,19 +91,19 @@ bool SharePostDeck::deal(int height, const QString& preferred_tag)
     return true;
 }
 
-QString SharePostDeck::line(int height) const
+QString SharePostDeck::line(const SharePost& post, int height)
 {
     // Fixed English number format: the posts are English and get pasted in public.
     const QLocale c(QLocale::English, QLocale::UnitedStates);
-    QString text = m_current.text;
+    QString text = post.text;
     text.replace("{height}", c.toString(height));
-    text.replace("{togo}", c.toString(std::max(0, m_current.until_height - height)));
+    text.replace("{togo}", c.toString(std::max(0, post.until_height - height)));
     return text;
 }
 
-QString SharePostDeck::clipboardText(int height) const
+QString SharePostDeck::clipboardText(const SharePost& post, int height)
 {
-    return line(height) + " " + m_current.link;
+    return line(post, height) + " " + post.link;
 }
 
 ElidedClickLabel::ElidedClickLabel(QWidget* parent) : QLabel(parent)

@@ -223,12 +223,16 @@ private:
     void updateShareLine(bool deal_next);
     /** Copy text to the clipboard and say so */
     void copyShared(const QString& text);
-    /** What SHARE copies right now, with the popup headings for before and after the click */
-    struct ShareOffer { QString text, before, after, hint; };
-    ShareOffer shareOffer() const;
-    /** Popup by the SHARE button or the line of dogma with the exact text that is (or was just) copied */
-    void showSharePopup(QWidget* anchor, bool copied);
+    /** Popup by the line of dogma with the exact text that a click copies (or just copied) */
+    void showSharePopup(bool copied);
+    /** Copy something picked from the SHARE menu, and show it under the SHARE button for a few seconds */
+    void shareFromMenu(const QString& heading, const QString& text);
+    QMenu* m_share_menu{nullptr};
     QWidget* m_share_button{nullptr};
+    QLabel* m_share_note{nullptr};
+    int m_share_note_count{0};
+    /** Deck for "Surprise me", apart from the line of dogma so that line stays put */
+    std::unique_ptr<SharePostDeck> m_surprise_deck;
     /** The post on show has been copied; the next one is dealt once the mouse moves away */
     bool m_share_spent{false};
 
@@ -313,7 +317,7 @@ public Q_SLOTS:
     void gotoLoadPSBT(bool from_clipboard = false);
 
     /** (BOB) Copy whatever suits the current page, ready to paste into a post */
-    void shareClicked();
+    void fillShareMenu();
     /** Show open dialog */
     void openClicked();
 #endif // ENABLE_WALLET

@@ -49,6 +49,7 @@
 #include <QDesktopServices>
 #include <QDragEnterEvent>
 #include <QListWidget>
+#include <QMap>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -63,6 +64,7 @@
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <QToolBar>
+#include <QToolButton>
 #include <QToolTip>
 #include <QUrlQuery>
 #include <QVBoxLayout>
@@ -193,6 +195,7 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
 
     // (BOB) community links lower left, then sync progress; the dogma line takes the middle once synced
     m_share_deck = MakeUnique<SharePostDeck>(SharePostDeck::BuiltIn());
+    m_surprise_deck = MakeUnique<SharePostDeck>(SharePostDeck::BuiltIn());
     m_share_line = new ElidedClickLabel();
     m_share_line->setVisible(false);
     connect(m_share_line, &ElidedClickLabel::clicked, [this] {
@@ -200,7 +203,7 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
         copyShared(m_share_deck->clipboardText(m_share_height));
         m_share_spent = true;
         // Qt closes popups on a click, so show ours once the click is over
-        QTimer::singleShot(50, m_share_line, [this] { showSharePopup(m_share_line, /* copied */ true); });
+        QTimer::singleShot(50, m_share_line, [this] { showSharePopup(/* copied */ true); });
     });
     m_share_line->installEventFilter(this);
     statusBar()->addWidget(createCommunityLinks());
@@ -634,11 +637,13 @@ void BitcoinGUI::createToolBars()
         m_wallet_selector_action->setVisible(false);
 
         shareAction = new QAction(platformStyle->SingleColorIcon(":/icons/share"), tr("SHARE"), this);
-        shareAction->setToolTip(tr("Copy something worth posting: your payment link, a transaction, or a line of dogma"));
-        connect(shareAction, &QAction::triggered, this, &BitcoinGUI::shareClicked);
+        shareAction->setToolTip(tr("Pick something worth posting"));
+        m_share_menu = new QMenu(this);
+        connect(m_share_menu, &QMenu::aboutToShow, this, &BitcoinGUI::fillShareMenu);
+        shareAction->setMenu(m_share_menu);
         toolbar->addAction(shareAction);
         m_share_button = toolbar->widgetForAction(shareAction);
-        if (m_share_button) m_share_button->installEventFilter(this);
+        if (QToolButton* button = qobject_cast<QToolButton*>(m_share_button)) button->setPopupMode(QToolButton::InstantPopup);
 #endif
     }
 }
@@ -699,79 +704,98 @@ void BitcoinGUI::copyShared(const QString& text)
     GUIUtil::setClipboard(text);
 }
 
-BitcoinGUI::ShareOffer BitcoinGUI::shareOffer() const
+/** Rich text for a SHARE popup: a heading, then exactly what is on the clipboard. */
+static QString SharePopupHtml(const QString& heading, QString body)
 {
-    ShareOffer offer;
-#ifdef ENABLE_WALLET
-    WalletView* view = walletFrame ? walletFrame->currentWalletView() : nullptr;
-    offer.text = view ? view->shareText() : QString();
-    if (offer.text.startsWith("dobbscoin:")) {
-        offer.before = tr("Click to copy this payment link:");
-        offer.after = tr("Payment link copied. Go share it.");
-        return offer;
-    }
-    if (!offer.text.isEmpty()) {
-        offer.before = tr("Click to copy this transaction:");
-        offer.after = tr("Transaction copied. Go share it.");
-        return offer;
-    }
-    if (receiveCoinsAction->isChecked()) offer.hint = tr("To share a payment link instead, select a payment request first.");
-    if (historyAction->isChecked()) offer.hint = tr("To share a transaction instead, select one first.");
-#endif
-    if (m_share_deck->valid()) offer.text = m_share_deck->clipboardText(m_share_height);
-    offer.before = tr("Click to copy this post:");
-    offer.after = tr("Copied. Go share it.");
-    return offer;
-}
-
-void BitcoinGUI::showSharePopup(QWidget* anchor, bool copied)
-{
-    ShareOffer offer = shareOffer();
-    if (anchor == m_share_line) {
-        // The line always copies itself, whatever is selected on the page.
-        offer.text = m_share_deck->valid() ? m_share_deck->clipboardText(m_share_height) : QString();
-        offer.before = tr("Click to copy this post:");
-        offer.after = tr("Copied. Go share it.");
-        offer.hint.clear();
-    }
-    if (offer.text.isEmpty()) return;
     // Link on its own line, and no wrapping inside a normal-length line, so links stay whole.
-    QStringList lines{"<div><b>" + (copied ? offer.after : offer.before).toHtmlEscaped() + "</b></div>"};
-    QString body = offer.text;
+    QString html = "<div><b>" + heading.toHtmlEscaped() + "</b></div>";
     if (!body.startsWith("dobbscoin:")) body.replace(" https://", "\nhttps://");
     for (const QString& part : body.split("\n")) {
-        const QString safe = part.toHtmlEscaped();
-        lines << (part.size() <= 120 ? "<div style=\"white-space:pre\">" : "<div>") + safe + "</div>";
+        html += (part.size() <= 120 ? "<div style=\"white-space:pre\">" : "<div>") + part.toHtmlEscaped() + "</div>";
     }
-    if (!copied && !offer.hint.isEmpty()) lines << "<div><i>" + offer.hint.toHtmlEscaped() + "</i></div>";
-    const QString html = lines.join("");
-    // Below the button, but above the line at the bottom of the window. Qt adds about 16 px itself.
-    QPoint pos = anchor->mapToGlobal(QPoint(0, anchor->height() - 12));
-    if (anchor == m_share_line) {
-        const int height = QFontMetrics(QToolTip::font()).lineSpacing() * lines.size();
-        pos = QPoint(QCursor::pos().x(), anchor->mapToGlobal(QPoint(0, 0)).y() - height - 30);
-    }
-    QToolTip::showText(pos, html, anchor, anchor->rect());
+    return html;
+}
+
+void BitcoinGUI::showSharePopup(bool copied)
+{
+    if (!m_share_deck->valid()) return;
+    const QString html = SharePopupHtml(copied ? tr("Copied. Go share it.") : tr("Click to copy this post:"), m_share_deck->clipboardText(m_share_height));
+    // Three lines, above the line at the bottom of the window. Qt adds about 16 px itself.
+    const int height = QFontMetrics(QToolTip::font()).lineSpacing() * 3;
+    const QPoint pos(QCursor::pos().x(), m_share_line->mapToGlobal(QPoint(0, 0)).y() - height - 30);
+    QToolTip::showText(pos, html, m_share_line, m_share_line->rect());
 }
 
 #ifdef ENABLE_WALLET
-void BitcoinGUI::shareClicked()
+void BitcoinGUI::fillShareMenu()
 {
+    if (m_share_note) m_share_note->hide();
+    m_share_menu->clear();
+    // clear() leaves the submenus themselves behind
+    qDeleteAll(m_share_menu->findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly));
+
+    // What is selected on the page comes first
     WalletView* view = walletFrame ? walletFrame->currentWalletView() : nullptr;
-    const bool is_post = !view || view->shareText().isEmpty();
-    const bool hovered = m_share_button && m_share_button->underMouse();
-    // Without a hover (toolbar overflow menu) no mouse-leave deals the next post, so do it here.
-    if (is_post && (!m_share_deck->valid() || (m_share_spent && !hovered))) {
-        updateShareLine(/* deal_next */ true);
-        m_share_spent = false;
+    const QString selected = view ? view->shareText() : QString();
+    if (!selected.isEmpty()) {
+        const bool payment = selected.startsWith("dobbscoin:");
+        const QString heading = payment ? tr("Payment link copied. Go share it.") : tr("Transaction copied. Go share it.");
+        m_share_menu->addAction(payment ? tr("The payment link you selected") : tr("The transaction you selected"), [this, heading, selected] { shareFromMenu(heading, selected); });
+        m_share_menu->addSeparator();
+    } else if (receiveCoinsAction->isChecked() || historyAction->isChecked()) {
+        m_share_menu->addAction(receiveCoinsAction->isChecked() ? tr("Select a payment request to share its link") : tr("Select a transaction to share it"))->setEnabled(false);
+        m_share_menu->addSeparator();
     }
-    const QString text = shareOffer().text;
-    if (text.isEmpty()) return;
+
+    const QMap<QString, QString> titles{
+        {"dogma", tr("Dogma")},
+        {"mining", tr("Mining")},
+        {"faucet", tr("Faucet")},
+        {"wallet", tr("Wallet")},
+        {"chain", tr("The Chain")},
+        {"community", tr("Discord")}};
+    const QString heading = tr("Copied. Go share it.");
+    QMap<QString, QMenu*> submenus;
+    for (const SharePost& post : m_share_deck->posts()) {
+        if (SharePostDeck::isExpired(post, m_share_height)) continue;
+        QMenu*& submenu = submenus[post.tag];
+        if (!submenu) submenu = m_share_menu->addMenu(titles.value(post.tag, post.tag));
+        const QString text = SharePostDeck::clipboardText(post, m_share_height);
+        // A single & would turn into a keyboard shortcut
+        submenu->addAction(SharePostDeck::line(post, m_share_height).replace("&", "&&"), [this, heading, text] { shareFromMenu(heading, text); });
+    }
+    m_share_menu->addSeparator();
+    m_share_menu->addAction(tr("Surprise me"), [this, heading] {
+        if (m_surprise_deck->deal(m_share_height)) shareFromMenu(heading, m_surprise_deck->clipboardText(m_share_height));
+    });
+}
+
+void BitcoinGUI::shareFromMenu(const QString& heading, const QString& text)
+{
     copyShared(text);
-    if (is_post) m_share_spent = true;
-    QWidget* anchor = m_share_button && m_share_button->isVisible() ? m_share_button : static_cast<QWidget*>(m_share_line);
-    // Qt closes popups on a click, so show ours once the click is over
-    if (anchor == m_share_button || is_post) QTimer::singleShot(50, anchor, [this, anchor] { showSharePopup(anchor, /* copied */ true); });
+    // Not a QToolTip: that closes as soon as the mouse moves, and the mouse is still where the menu was.
+    if (!m_share_note) {
+        m_share_note = new QLabel(this, Qt::ToolTip);
+        m_share_note->setAttribute(Qt::WA_ShowWithoutActivating);
+        m_share_note->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_share_note->setTextFormat(Qt::RichText);
+        m_share_note->setFrameStyle(QFrame::Box | QFrame::Plain);
+        m_share_note->setMargin(6);
+        m_share_note->setForegroundRole(QPalette::ToolTipText);
+        m_share_note->setBackgroundRole(QPalette::ToolTipBase);
+    }
+    m_share_note->setPalette(QToolTip::palette());
+    m_share_note->setFont(QToolTip::font());
+    m_share_note->setText(SharePopupHtml(heading, text));
+    m_share_note->adjustSize();
+    // Under the SHARE button, right edges lined up, so it stays inside the window
+    const QWidget* anchor = m_share_button && m_share_button->isVisible() ? m_share_button : appToolBar;
+    const QPoint corner = anchor->mapToGlobal(QPoint(anchor->width(), anchor->height() + 4));
+    m_share_note->move(std::max(mapToGlobal(QPoint(0, 0)).x(), corner.x() - m_share_note->width()), corner.y());
+    m_share_note->show();
+    // A newer copy restarts the clock
+    const int shown = ++m_share_note_count;
+    QTimer::singleShot(4000, m_share_note, [this, shown] { if (shown == m_share_note_count) m_share_note->hide(); });
 }
 #endif // ENABLE_WALLET
 
@@ -1489,11 +1513,11 @@ bool BitcoinGUI::eventFilter(QObject *object, QEvent *event)
         if (progressBarLabel->isVisible() || progressBar->isVisible())
             return true;
     }
-    // (BOB) Show what a click would copy as soon as the mouse is over SHARE or the line of dogma
-    if (object && (object == m_share_button || object == m_share_line)) {
+    // (BOB) Show what a click would copy as soon as the mouse is over the line of dogma
+    if (object && object == m_share_line) {
         if (event->type() == QEvent::Enter) {
             if (!m_share_deck->valid()) updateShareLine(/* deal_next */ true);
-            showSharePopup(static_cast<QWidget*>(object), /* copied */ false);
+            showSharePopup(/* copied */ false);
         } else if (event->type() == QEvent::Leave && m_share_spent) {
             m_share_spent = false;
             updateShareLine(/* deal_next */ true);

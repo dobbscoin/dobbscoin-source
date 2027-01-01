@@ -11,10 +11,12 @@
 void ShareTests::builtInDeck()
 {
     const SharePostDeck deck = SharePostDeck::BuiltIn();
-    QVERIFY(deck.size() >= 50);
+    QCOMPARE(deck.size(), 20);
+    const QSet<QString> kinds{"dogma", "mining", "faucet", "wallet", "chain", "community"}; // each has a SHARE submenu
     QSet<int> ids;
     for (const SharePost& post : deck.posts()) {
         QVERIFY2(post.text.size() <= 90, qPrintable(post.text));
+        QVERIFY2(kinds.contains(post.tag), qPrintable(post.tag));
         QVERIFY(!ids.contains(post.id));
         ids.insert(post.id);
         QVERIFY(!post.text.contains("{togo}") || post.until_height > 0);
@@ -40,7 +42,6 @@ void ShareTests::dealing()
             QVERIFY(deck.clipboardText(1000).size() < 280);
         }
         QCOMPARE(seen.size(), n);
-        // dogma is just over half the deck, so a repeat or two can't be avoided
         QVERIFY2(same_kind <= 3, qPrintable(QString::number(same_kind)));
     }
     SharePostDeck empty{QByteArray("not json")};

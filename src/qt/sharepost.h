@@ -38,19 +38,21 @@ public:
     const SharePost& current() const { return m_current; }
 
     /** The line for the status bar, numbers filled in. */
-    QString line(int height) const;
+    QString line(int height) const { return line(m_current, height); }
     /** Line and link, as put on the clipboard. */
-    QString clipboardText(int height) const;
+    QString clipboardText(int height) const { return clipboardText(m_current, height); }
+    static QString line(const SharePost& post, int height);
+    static QString clipboardText(const SharePost& post, int height);
 
     int size() const { return m_posts.size(); }
     const QList<SharePost>& posts() const { return m_posts; }
+    static bool isExpired(const SharePost& post, int height) { return post.until_height > 0 && height >= post.until_height; }
 
 private:
     QList<SharePost> m_posts;
     QList<SharePost> m_deck;
     SharePost m_current;
 
-    static bool isExpired(const SharePost& post, int height) { return post.until_height > 0 && height >= post.until_height; }
     void refill(int height);
 };
 
