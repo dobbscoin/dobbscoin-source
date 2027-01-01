@@ -17,6 +17,7 @@
 #include <qt/optionsmodel.h>
 #include <qt/platformstyle.h>
 #include <qt/rpcconsole.h>
+#include <qt/sharepost.h>
 #include <qt/utilitydialog.h>
 
 #ifdef ENABLE_WALLET
@@ -35,6 +36,7 @@
 #include <interfaces/handler.h>
 #include <interfaces/node.h>
 #include <node/ui_interface.h>
+#include <util/memory.h>
 #include <util/system.h>
 #include <util/translation.h>
 #include <validation.h>
@@ -43,6 +45,8 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDateTime>
+#include <QUrl>
+#include <QDesktopServices>
 #include <QDragEnterEvent>
 #include <QListWidget>
 #include <QMenu>
@@ -186,8 +190,18 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
         progressBar->setStyleSheet("QProgressBar { background-color: #e8e8e8; border: 1px solid grey; border-radius: 7px; padding: 1px; text-align: center; } QProgressBar::chunk { background: QLinearGradient(x1: 0, y1: 0, x2: 1, y2: 0, stop: 0 #FF8000, stop: 1 orange); border-radius: 7px; margin: 0px; }");
     }
 
+    // (BOB) community links lower left, then sync progress; the dogma line takes the middle once synced
+    m_share_deck = MakeUnique<SharePostDeck>(SharePostDeck::BuiltIn());
+    m_share_line = new ElidedClickLabel();
+    m_share_line->setVisible(false);
+    connect(m_share_line, &ElidedClickLabel::clicked, [this] {
+        copyShared(m_share_deck->clipboardText(m_share_height), tr("Copied. Go share it."));
+        updateShareLine(/* deal_next */ true);
+    });
+    statusBar()->addWidget(createCommunityLinks());
     statusBar()->addWidget(progressBarLabel);
     statusBar()->addWidget(progressBar);
+    statusBar()->addWidget(m_share_line, 1);
     statusBar()->addPermanentWidget(frameBlocks);
 
     // Install event filter to be able to catch status tip events (QEvent::StatusTip)
@@ -613,9 +627,91 @@ void BitcoinGUI::createToolBars()
 
         m_wallet_selector_label_action->setVisible(false);
         m_wallet_selector_action->setVisible(false);
+
+        shareAction = new QAction(platformStyle->SingleColorIcon(":/icons/share"), tr("SHARE"), this);
+        shareAction->setToolTip(tr("Copy something worth posting: your payment link, a transaction, or a line of dogma"));
+        connect(shareAction, &QAction::triggered, this, &BitcoinGUI::shareClicked);
+        toolbar->addAction(shareAction);
 #endif
     }
 }
+
+QWidget* BitcoinGUI::createCommunityLinks()
+{
+    QWidget* links = new QWidget();
+    QHBoxLayout* layout = new QHBoxLayout(links);
+    layout->setContentsMargins(4, 0, 6, 0);
+    layout->setSpacing(3);
+
+    const QString home = "https://dobbscoin.info";
+    GUIUtil::ClickableLabel* icon = new GUIUtil::ClickableLabel();
+    icon->setPixmap(platformStyle->SingleColorIcon(":/icons/home").pixmap(STATUSBAR_ICONSIZE, STATUSBAR_ICONSIZE));
+    icon->setCursor(Qt::PointingHandCursor);
+    icon->setToolTip(home);
+    connect(icon, &GUIUtil::ClickableLabel::clicked, [home] { QDesktopServices::openUrl(QUrl(home)); });
+    layout->addWidget(icon);
+
+    const QList<QPair<QString, QString>> sites{
+        {tr("HOME"), home},
+        {tr("Discord"), "https://subgenius.finance/discord"},
+        {tr("Forums"), "https://forum.subgenius.vip"},
+        {tr("Pool"), "https://pool.dobbscoin.info"},
+        {tr("Faucet"), "https://faucet.dobbscoin.info"}};
+    const QString color = palette().color(QPalette::WindowText).name();
+    QStringList html;
+    for (const auto& site : sites) {
+        html << QString("<a href=\"%1\" style=\"color:%2; text-decoration:none\">%3</a>").arg(site.second, color, site.first.toHtmlEscaped());
+    }
+    QLabel* text = new QLabel(html.join(" | "));
+    text->setTextFormat(Qt::RichText);
+    text->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
+    text->setOpenExternalLinks(true);
+    connect(text, &QLabel::linkHovered, text, &QLabel::setToolTip);
+    layout->addWidget(text);
+    return links;
+}
+
+QString BitcoinGUI::sharePostTag() const
+{
+#ifdef ENABLE_WALLET
+    if (walletFrame && walletFrame->currentWalletView()) return walletFrame->currentWalletView()->sharePostTag();
+#endif
+    return QString();
+}
+
+void BitcoinGUI::updateShareLine(bool deal_next)
+{
+    if (deal_next || !m_share_deck->valid() || m_share_deck->expired(m_share_height)) m_share_deck->deal(m_share_height, sharePostTag());
+    if (!m_share_deck->valid()) return;
+    const QString line = m_share_deck->line(m_share_height);
+    m_share_line->setFullText(line);
+    m_share_line->setToolTip(line + "\n" + tr("Click to copy it with a link."));
+}
+
+void BitcoinGUI::copyShared(const QString& text, const QString& said)
+{
+    GUIUtil::setClipboard(text);
+    statusBar()->showMessage(said, 3500);
+}
+
+#ifdef ENABLE_WALLET
+void BitcoinGUI::shareClicked()
+{
+    WalletView* view = walletFrame ? walletFrame->currentWalletView() : nullptr;
+    const QString selected = view ? view->shareText() : QString();
+    if (!selected.isEmpty()) {
+        copyShared(selected, selected.startsWith("dobbscoin:") ? tr("Payment link copied. Go share it.") : tr("Transaction copied. Go share it."));
+        return;
+    }
+    if (!m_share_deck->valid()) updateShareLine(/* deal_next */ true);
+    if (!m_share_deck->valid()) return;
+    QString said = tr("Copied. Go share it.");
+    if (receiveCoinsAction->isChecked()) said = tr("No payment request selected, so a line of dogma was copied instead.");
+    if (historyAction->isChecked()) said = tr("No single transaction selected, so a line of dogma was copied instead.");
+    copyShared(m_share_deck->clipboardText(m_share_height), said);
+    updateShareLine(/* deal_next */ true);
+}
+#endif // ENABLE_WALLET
 
 void BitcoinGUI::setClientModel(ClientModel *_clientModel, interfaces::BlockAndHeaderTipInfo* tip_info)
 {
@@ -1082,6 +1178,8 @@ void BitcoinGUI::setNumBlocks(int count, const QDateTime& blockDate, double nVer
             break;
     }
 
+    m_share_height = count;
+
     QString tooltip;
 
     QDateTime currentDate = QDateTime::currentDateTime();
@@ -1104,11 +1202,14 @@ void BitcoinGUI::setNumBlocks(int count, const QDateTime& blockDate, double nVer
 
         progressBarLabel->setVisible(false);
         progressBar->setVisible(false);
+        updateShareLine(/* deal_next */ false);
+        m_share_line->setVisible(true);
     }
     else
     {
         QString timeBehindText = GUIUtil::formatNiceTimeOffset(secs);
 
+        m_share_line->setVisible(false);
         progressBarLabel->setVisible(true);
         progressBar->setFormat(tr("%1 behind").arg(timeBehindText));
         progressBar->setMaximum(1000000000);

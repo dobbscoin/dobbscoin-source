@@ -8,6 +8,8 @@
         <file alias="bitcoin">res/icons/bitcoin.png</file>
         <file alias="address-book">res/icons/address-book.png</file>
         <file alias="send">res/icons/send.png</file>
+        <file alias="share">res/icons/share.png</file>
+        <file alias="home">res/icons/home.png</file>
         <file alias="connect_0">res/icons/connect0.png</file>
         <file alias="connect_1">res/icons/connect1.png</file>
         <file alias="connect_2">res/icons/connect2.png</file>
@@ -49,6 +51,9 @@
         <file alias="hd_disabled">res/icons/hd_disabled.png</file>
         <file alias="network_disabled">res/icons/network_disabled.png</file>
         <file alias="proxy">res/icons/proxy.png</file>
+    </qresource>
+    <qresource prefix="/share">
+        <file alias="posts">res/share-posts.json</file>
     </qresource>
     <qresource prefix="/images">
         <file alias="about">res/images/about.png</file>

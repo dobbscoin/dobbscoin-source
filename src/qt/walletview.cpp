@@ -20,6 +20,7 @@
 #include <qt/transactionview.h>
 #include <qt/walletmodel.h>
 
+#include <chainparams.h>
 #include <interfaces/node.h>
 #include <interfaces/wallet.h>
 #include <uint256.h>
@@ -377,4 +378,25 @@ void WalletView::showProgress(const QString &title, int nProgress)
 void WalletView::requestedSyncWarningInfo()
 {
     Q_EMIT outOfSyncWarningClicked();
+}
+
+QString WalletView::shareText() const
+{
+    if (currentWidget() == receiveCoinsPage) return receiveCoinsPage->selectedURI();
+    if (currentWidget() == transactionsPage) {
+        const QString txid = transactionView->selectedTxID();
+        if (txid.isEmpty()) return QString();
+        // The explorer only knows the main chain.
+        if (Params().NetworkIDString() != CBaseChainParams::MAIN) return txid;
+        return txid + "\nhttps://explorer.dobbscoin.info/tx/" + txid;
+    }
+    return QString();
+}
+
+QString WalletView::sharePostTag() const
+{
+    if (currentWidget() == miningPage) return "mining";
+    if (currentWidget() == transactionsPage) return "chain";
+    if (currentWidget() == receiveCoinsPage) return "wallet";
+    return "dogma";
 }

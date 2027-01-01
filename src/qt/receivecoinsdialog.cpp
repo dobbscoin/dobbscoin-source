@@ -277,7 +277,7 @@ void ReceiveCoinsDialog::resizeEvent(QResizeEvent *event)
     columnResizingFixer->stretchColumnWidth(RecentRequestsTableModel::Message);
 }
 
-QModelIndex ReceiveCoinsDialog::selectedRow()
+QModelIndex ReceiveCoinsDialog::selectedRow() const
 {
     if(!model || !model->getRecentRequestsTableModel() || !ui->recentRequestsView->selectionModel())
         return QModelIndex();
@@ -311,14 +311,15 @@ void ReceiveCoinsDialog::showMenu(const QPoint &point)
 // context menu action: copy URI
 void ReceiveCoinsDialog::copyURI()
 {
-    QModelIndex sel = selectedRow();
-    if (!sel.isValid()) {
-        return;
-    }
+    const QString uri = selectedURI();
+    if (!uri.isEmpty()) GUIUtil::setClipboard(uri);
+}
 
-    const RecentRequestsTableModel * const submodel = model->getRecentRequestsTableModel();
-    const QString uri = GUIUtil::formatBitcoinURI(submodel->entry(sel.row()).recipient);
-    GUIUtil::setClipboard(uri);
+QString ReceiveCoinsDialog::selectedURI() const
+{
+    const QModelIndex sel = selectedRow();
+    if (!sel.isValid()) return QString();
+    return GUIUtil::formatBitcoinURI(model->getRecentRequestsTableModel()->entry(sel.row()).recipient);
 }
 
 // context menu action: copy label

@@ -44,6 +44,8 @@ public:
     ~ReceiveCoinsDialog();
 
     void setModel(WalletModel *model);
+    /** (BOB) Payment link of the selected request, empty if none is selected. */
+    QString selectedURI() const;
 
 public Q_SLOTS:
     void clear();
@@ -60,7 +62,7 @@ private:
     QMenu *contextMenu;
     const PlatformStyle *platformStyle;
 
-    QModelIndex selectedRow();
+    QModelIndex selectedRow() const;
     void copyColumnToClipboard(int column);
     virtual void resizeEvent(QResizeEvent *event) override;
 

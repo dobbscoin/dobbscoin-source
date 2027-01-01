@@ -589,6 +589,14 @@ void TransactionView::dateRangeChanged()
             QDateTime(dateTo->date()).addDays(1));
 }
 
+QString TransactionView::selectedTxID() const
+{
+    if (!transactionView || !transactionView->selectionModel()) return QString();
+    const QModelIndexList selection = transactionView->selectionModel()->selectedRows(0);
+    if (selection.size() != 1) return QString();
+    return selection.at(0).data(TransactionTableModel::TxHashRole).toString();
+}
+
 void TransactionView::focusTransaction(const QModelIndex &idx)
 {
     if(!transactionProxyModel)

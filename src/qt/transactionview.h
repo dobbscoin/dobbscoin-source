@@ -37,6 +37,8 @@ public:
     explicit TransactionView(const PlatformStyle *platformStyle, QWidget *parent = nullptr);
 
     void setModel(WalletModel *model);
+    /** (BOB) Txid of the selected transaction, empty unless exactly one is selected. */
+    QString selectedTxID() const;
 
     // Date ranges for filter
     enum DateEnum

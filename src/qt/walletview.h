@@ -54,6 +54,11 @@ public:
 
     void showOutOfSyncWarning(bool fShow);
 
+    /** (BOB) What SHARE should copy for the page on show: empty when nothing is selected. */
+    QString shareText() const;
+    /** (BOB) The kind of post that suits the page on show. */
+    QString sharePostTag() const;
+
 private:
     ClientModel *clientModel;
     WalletModel *walletModel;

@@ -25,6 +25,8 @@
 
 #include <memory>
 
+class ElidedClickLabel;
+class SharePostDeck;
 class ClientModel;
 class NetworkStyle;
 class Notificator;
@@ -209,6 +211,19 @@ private:
 
     void updateHeadersSyncProgressLabel();
 
+    /** (BOB) SHARE button, community links and the line of dogma in the status bar (#57) */
+    QAction* shareAction{nullptr};
+    std::unique_ptr<SharePostDeck> m_share_deck;
+    ElidedClickLabel* m_share_line{nullptr};
+    int m_share_height{0};
+    QWidget* createCommunityLinks();
+    /** The post kind that suits the current page */
+    QString sharePostTag() const;
+    /** Deal a new post (or only refresh the numbers in the current one) and show it */
+    void updateShareLine(bool deal_next);
+    /** Copy text to the clipboard and say so */
+    void copyShared(const QString& text, const QString& said);
+
     /** Open the OptionsDialog on the specified tab index */
     void openOptionsDialogWithTab(OptionsDialog::Tab tab);
 
@@ -289,6 +304,8 @@ public Q_SLOTS:
     /** Load Partially Signed Bitcoin Transaction from file or clipboard */
     void gotoLoadPSBT(bool from_clipboard = false);
 
+    /** (BOB) Copy whatever suits the current page, ready to paste into a post */
+    void shareClicked();
     /** Show open dialog */
     void openClicked();
 #endif // ENABLE_WALLET
