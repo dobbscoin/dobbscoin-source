@@ -199,7 +199,8 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
         if (!m_share_deck->valid()) return;
         copyShared(m_share_deck->clipboardText(m_share_height));
         m_share_spent = true;
-        showSharePopup(m_share_line, /* copied */ true);
+        // Qt closes popups on a click, so show ours once the click is over
+        QTimer::singleShot(50, m_share_line, [this] { showSharePopup(m_share_line, /* copied */ true); });
     });
     m_share_line->installEventFilter(this);
     statusBar()->addWidget(createCommunityLinks());
@@ -769,7 +770,8 @@ void BitcoinGUI::shareClicked()
     copyShared(text);
     if (is_post) m_share_spent = true;
     QWidget* anchor = m_share_button && m_share_button->isVisible() ? m_share_button : static_cast<QWidget*>(m_share_line);
-    if (anchor == m_share_button || is_post) showSharePopup(anchor, /* copied */ true);
+    // Qt closes popups on a click, so show ours once the click is over
+    if (anchor == m_share_button || is_post) QTimer::singleShot(50, anchor, [this, anchor] { showSharePopup(anchor, /* copied */ true); });
 }
 #endif // ENABLE_WALLET
 
